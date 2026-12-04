@@ -41,7 +41,9 @@ feature 'Abort all jobs of a commit' do
     visit "/projects/#{project_id}/commits/#{commit_id}/jobs?state=executing"
     expect(page).to have_button 'Abort all (2)'
     accept_confirm { click_on 'Abort all (2)' }
-    expect(page).not_to have_button(/Abort all/, wait: 10)
+    # a Regexp is no button locator for Capybara: it would not wait at all,
+    # and the database checks below raced the server (ZHdK 2026-12-04)
+    expect(page).to have_no_css('button.abort-all', wait: 10)
 
     expect(database[:jobs].where(id: pending[:job]).get(:state)).to eq 'aborting'
     expect(database[:trials].where(id: pending[:trial]).get(:state)).to eq 'aborted'
@@ -58,6 +60,6 @@ feature 'Abort all jobs of a commit' do
     seed('passed-job', 'passed', 'passed')
     visit "/projects/#{project_id}/commits/#{commit_id}/jobs"
     expect(page).to have_content 'Recorded Jobs'
-    expect(page).not_to have_button(/Abort all/)
+    expect(page).to have_no_css('button.abort-all')
   end
 end

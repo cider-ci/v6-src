@@ -95,7 +95,10 @@
           "Manage email addresses"]
          [:a.btn.btn-sm.btn-outline-secondary
           {:href (path :user-gpg-keys {:user-id (user-id-param)})}
-          "Manage GPG keys"]]
+          "Manage GPG keys"]
+         [:a.btn.btn-sm.btn-outline-secondary.api-tokens
+          {:href (path :user-api-tokens {:user-id (user-id-param)})}
+          "Manage API tokens"]]
         (when (admin?)
           [:div.mt-3
            [:button.btn.btn-sm.btn-danger

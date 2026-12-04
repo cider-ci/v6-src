@@ -1,5 +1,6 @@
 (ns cider-ci.server.routing-resolver
   (:require
+    [cider-ci.server.resources.users.user.api-tokens :as user-api-tokens]
     [cider-ci.server.resources.admin.executors :as admin-executors]
     [cider-ci.server.resources.admin.gpg-keys :as admin-gpg-keys]
     [cider-ci.server.resources.admin.settings :as admin-settings]
@@ -87,6 +88,8 @@
    :user-email-address #'user-email-addresses/handler
    :user-email-addresses #'user-email-addresses/handler
    :user-gpg-key  #'user-gpg-keys/handler
+   :user-api-tokens #'user-api-tokens/handler
+   :user-api-token #'user-api-tokens/handler
    :user-gpg-keys #'user-gpg-keys/handler
    :user-password #'user-password/handler})
 

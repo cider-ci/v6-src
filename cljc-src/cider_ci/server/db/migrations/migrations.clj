@@ -90,6 +90,8 @@
         :down (partial exec-resource-sql! "migrations/00043_branches_current_commit_idx_down.sql")}
     44 {:up (partial exec-resource-sql! "migrations/00044_trials_pending_idx_up.sql")
         :down (partial exec-resource-sql! "migrations/00044_trials_pending_idx_down.sql")}
+    45 {:up (partial exec-resource-sql! "migrations/00045_api_tokens_up.sql")
+        :down (partial exec-resource-sql! "migrations/00045_api_tokens_down.sql")}
     ))
 
 (defn available []

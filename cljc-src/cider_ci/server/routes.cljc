@@ -94,6 +94,13 @@
            :auth-http-unsafe #{:admin}}]
       ["/primary" {:name :user-email-address-primary
                    :auth-http-unsafe #{:admin}}]]]
+    ["/api-tokens"
+     ["/" {:name :user-api-tokens
+           :auth-http-safe #{:self :admin}
+           :auth-http-unsafe #{:self :admin}}]
+     ["/:api-token-id" {:name :user-api-token
+                        :auth-http-safe #{:self :admin}
+                        :auth-http-unsafe #{:self :admin}}]]
     ["/gpg-keys"
      ["/" {:name :user-gpg-keys
            :auth-http-safe #{:self :admin}

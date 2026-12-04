@@ -18,6 +18,7 @@
     [cider-ci.server.resources.sign-in.page :as sign-in]
     [cider-ci.server.resources.users.main :as users]
     [cider-ci.server.resources.users.user.email-addresses :as user-email-addresses]
+    [cider-ci.server.resources.users.user.api-tokens :as user-api-tokens]
     [cider-ci.server.resources.users.user.gpg-keys :as user-gpg-keys]
     [cider-ci.server.resources.users.user.main :as user]
     [cider-ci.server.resources.trials :as trials]
@@ -59,6 +60,8 @@
    :user     user/components
    :user-edit user/components
    :user-email-addresses user-email-addresses/components
+   :user-api-token  user-api-tokens/components
+   :user-api-tokens user-api-tokens/components
    :user-gpg-key  user-gpg-keys/components
    :user-gpg-keys user-gpg-keys/components
    :user-password user-password/components})

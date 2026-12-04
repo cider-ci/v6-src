@@ -70,6 +70,7 @@
       :user-edit                    (conj user {:label "Edit"})
       :user-password                (conj user {:label "Password"})
       :user-email-addresses         (conj user {:label "Email addresses"})
+      :user-api-tokens              (conj user {:label "API tokens"})
       :user-gpg-keys                (conj user {:label "GPG keys"})
       :user-gpg-key                 (conj user {:label "GPG keys" :href (path :user-gpg-keys {:user-id user-id})}
                                           {:label (lbl :gpg-key-id gpg-key-id (shorten gpg-key-id))})

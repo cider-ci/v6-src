@@ -42,6 +42,9 @@
   [session]
   {COOKIE-NAME {:value (:token session)
                 :http-only true
+                ;; not sent with cross-site POSTs (forms on other sites);
+                ;; top-level navigations like the GitHub sign-in keep it
+                :same-site :lax
                 :max-age (.getSeconds
                            (Duration/between (Instant/now) (:valid_until session)))
                 :path "/"}})

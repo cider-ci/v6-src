@@ -14,6 +14,7 @@
   {:cookies {sessions/COOKIE-NAME
              {:value nil
               :http-only true
+              :same-site :lax
               :max-age 0
               :path "/"}}
    :body {}})

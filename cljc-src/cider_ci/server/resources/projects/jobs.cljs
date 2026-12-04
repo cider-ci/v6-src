@@ -8,7 +8,6 @@
    [cider-ci.server.html.icons :as icons]
    [cider-ci.server.html.job-states :as job-states]
    [cider-ci.server.html.utils.times :as times]
-   [cider-ci.server.http.anti-csrf.main :as anti-csrf]
    [cider-ci.server.http.client.main :as http-client]
    [cider-ci.server.resources.projects.scripts-dag :as scripts-dag]
    [cider-ci.server.routes :refer [path]]
@@ -72,8 +71,7 @@
                 (clj->js {:method      "POST"
                            :credentials "same-origin"
                            :headers     {"content-type" "application/json"
-                                         "accept"       "application/json"
-                                         "x-csrf-token" (anti-csrf/token)}
+                                         "accept"       "application/json"}
                            :body        (.stringify js/JSON (clj->js {:key job-key}))}))
       (.then (fn [_] (http-client/route-cached-fetch _data* :reload true)))))
 
@@ -586,7 +584,7 @@
   (-> (js/fetch (path :project-jobs-abort-all {:project-id (project-id) :commit-id (commit-id)})
                 (clj->js {:method      "POST"
                           :credentials "same-origin"
-                          :headers     {"accept" "application/json" "x-csrf-token" (anti-csrf/token)}}))
+                          :headers     {"accept" "application/json"}}))
       (.then (fn [_] (http-client/route-cached-fetch _data* :reload true)))))
 
 (defn page-nav
@@ -641,8 +639,7 @@
                 (clj->js {:method      "POST"
                            :credentials "same-origin"
                            :headers     {"content-type" "application/json"
-                                         "accept"       "application/json"
-                                         "x-csrf-token" (anti-csrf/token)}}))
+                                         "accept"       "application/json"}}))
       (.then (fn [_] (fetch-data)))))
 
 
@@ -813,8 +810,7 @@
                 (clj->js {:method      "POST"
                            :credentials "same-origin"
                            :headers     {"content-type" "application/json"
-                                         "accept"       "application/json"
-                                         "x-csrf-token" (anti-csrf/token)}}))
+                                         "accept"       "application/json"}}))
       (.then (fn [_] (fetch-data)))))
 
 (defn- retry-job! [] (post-job-action! :project-job-retry))
@@ -828,8 +824,7 @@
                 (clj->js {:method      "POST"
                            :credentials "same-origin"
                            :headers     {"content-type" "application/json"
-                                         "accept"       "application/json"
-                                         "x-csrf-token" (anti-csrf/token)}
+                                         "accept"       "application/json"}
                            :body        (.stringify js/JSON (clj->js {:priority priority}))}))
       (.then (fn [_] (fetch-data)))))
 

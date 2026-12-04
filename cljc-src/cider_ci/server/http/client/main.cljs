@@ -4,9 +4,8 @@
    [reagent.ratom :as ratom :refer [reaction]])
   (:require
    [cljs.core.async :refer [go go-loop <! >! timeout]]
-   [cider-ci.server.http.anti-csrf.main  :as anti-csrf]
    [cider-ci.server.http.client.shared :refer [wait-component]]
-   [cider-ci.server.http.core :refer [ANTI_CRSF_TOKEN_COOKIE_NAME HTTP_SAFE_METHODS]]
+   [cider-ci.server.http.core :refer [HTTP_SAFE_METHODS]]
    [cider-ci.server.routes :refer [path]]
    [cider-ci.utils.core :refer [str keyword presence]]
    [cider-ci.server.state :as state :refer [state* routing*] :rename {routing* routing-state*}]
@@ -36,8 +35,6 @@
       (update :url (fn [url] (or url (-> @routing-state* :route))))
       (update-in [:headers "accept"]
                  #(or % "application/json"))
-      (update-in [:headers ANTI_CRSF_TOKEN_COOKIE_NAME]
-                 #(or % (anti-csrf/token)))
       (update :modal-on-response-error #(if-not (nil? %) % true))
       (as-> data
             (update data :modal-on-request

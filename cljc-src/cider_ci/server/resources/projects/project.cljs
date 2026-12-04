@@ -3,7 +3,6 @@
    ["date-fns" :as date-fns]
    [cider-ci.server.html.clipboard :as clipboard]
    [cider-ci.server.html.icons :as icons]
-   [cider-ci.server.http.anti-csrf.main :as anti-csrf]
    [cider-ci.server.http.client.main :as http-client]
    [cider-ci.server.routes :refer [path navigate!]]
    [cider-ci.server.state :as state]
@@ -47,8 +46,7 @@
 (defn- fetch-request [method url on-success]
   (-> (js/fetch url (clj->js {:method      method
                                :credentials "same-origin"
-                               :headers     {"accept"       "application/json"
-                                             "x-csrf-token" (anti-csrf/token)}}))
+                               :headers     {"accept"       "application/json"}}))
       (.then on-success)))
 
 
@@ -104,8 +102,7 @@
    says how many jobs were queued."
   [url]
   (-> (js/fetch url (clj->js {:method "POST" :credentials "same-origin"
-                              :headers {"accept" "application/json"
-                                        "x-csrf-token" (anti-csrf/token)}}))
+                              :headers {"accept" "application/json"}}))
       (.then #(.json %))
       (.then (fn [body]
                (reset! repost-result* (js->clj body :keywordize-keys true))

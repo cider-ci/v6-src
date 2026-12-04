@@ -4,7 +4,6 @@
    [cider-ci.server.html.avatar :as avatar]
    [cider-ci.server.html.icons :as icons]
    [cider-ci.server.html.utils.times :as times]
-   [cider-ci.server.http.anti-csrf.main :as anti-csrf]
    [cider-ci.server.http.client.main :as http-client]
    [cider-ci.server.routes :refer [path]]
    [cider-ci.server.state :as state]
@@ -133,8 +132,7 @@
                 (clj->js {:method      method
                            :credentials "same-origin"
                            :headers     {"accept"       "application/json"
-                                         "content-type" "application/json"
-                                         "x-csrf-token" (anti-csrf/token)}}))
+                                         "content-type" "application/json"}}))
       (.then (fn [resp] (.json resp)))
       (.then (fn [data] (reset! submodules* (js->clj data :keywordize-keys true))))
       (.finally (fn [] (reset! checking?* false)))))

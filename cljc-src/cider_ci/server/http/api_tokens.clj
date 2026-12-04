@@ -39,12 +39,18 @@
             (< (inst-ms last_used_at) (- (System/currentTimeMillis) 60000)))
     (jdbc/execute-one! tx ["UPDATE api_tokens SET last_used_at = now() WHERE id = ?" id])))
 
+(def own-bearer-paths
+  "Paths whose handlers check an executor's bearer token themselves: the
+   executor API and the git proxy the executors clone from (ZHdK 2026-12-04:
+   clones failed with 401 when the proxy's bearer was taken for an API token)."
+  #"^/(executor/|projects/[^/]+/git/)")
+
 (defn user-for-request
   "The request's user from its API token, with :api_token, or nil without a
    token header. Throws 401 for an unknown, revoked or expired token and 403
    when the token's scopes do not cover the request's method."
   [tx request]
-  (when-let [secret (and (not (str/starts-with? (or (:uri request) "") "/executor/"))
+  (when-let [secret (and (not (re-find own-bearer-paths (or (:uri request) "")))
                          (secret-in-header request))]
     (let [t     (find-token tx secret)
           safe? (contains? HTTP_SAFE_METHODS (:request-method request))]

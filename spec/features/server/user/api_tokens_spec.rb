@@ -114,6 +114,9 @@ feature 'User API tokens' do
     expect(request(:get, '/jobs/', token: good).code).to eq '200'
     expect(request(:get, '/jobs/').code).to eq '403' # no token, no session: not authorized at all
     expect(request(:get, '/executor/sync', token: good).code).not_to eq '200'
+    # the git proxy the executors clone from checks its own bearer token
+    res = request(:get, '/projects/some-project/git/info/refs?service=git-upload-pack', token: 'nope')
+    expect(res.body).to match(/executor token/)
   end
 
   scenario 'a non-admin cannot create a token with admin scopes; an admin can' do

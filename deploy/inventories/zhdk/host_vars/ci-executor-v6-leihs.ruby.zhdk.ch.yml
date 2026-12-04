@@ -24,6 +24,15 @@ ci_executor_accepted_repositories:
   - url: 'https://github.com/leihs/leihs.git'
     branches: ['^.*$']
     jobs: ['^[a-z0-9]+-(restore-)?deploy$']
+  # 2026-12-04: the ZHdK leihs server inventory deploys from here too
+  # (staging-leihs-deploy, ...; the url is exactly the project's git url on
+  # the server, without .git), as does the demo instance (deploy-demo).
+  - url: 'https://github.com/zhdk/leihs-server-inventory'
+    branches: ['^.*$']
+    jobs: ['^[a-z0-9-]+-(restore-)?deploy$']
+  - url: 'https://github.com/leihs/leihs-instance'
+    branches: ['^.*$']
+    jobs: ['^deploy-[a-z0-9-]+$']
 
 # ZHdK network: no host firewall (init.yml had set ufw up on 2026-11-04,
 # the role removes it again on deploy).

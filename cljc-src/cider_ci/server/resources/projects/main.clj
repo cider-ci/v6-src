@@ -14,7 +14,16 @@
 
 
 
+(def ^:private ID-PATTERN
+  "Project ids appear in URLs (the executors' git proxy among them) and in
+   shell scripts: a plain slug, nothing else (migration 46)."
+  #"^[a-z][a-z0-9_-]*$")
+
 (defn create-project [tx data]
+  (when-not (re-matches ID-PATTERN (or (:id data) ""))
+    (throw (ex-info (str "The project id must consist of lowercase letters, digits, '-' and '_', "
+                         "and start with a letter: '" (:id data) "' does not.")
+                    {:status 422})))
   (let [res (-> (sql/insert-into :repositories)
                 (sql/values [data])
                 (sql/returning :*)

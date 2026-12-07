@@ -528,9 +528,12 @@
            {:id        "id"
             :type      "text"
             :required  true
+            :pattern   "[a-z][a-z0-9_-]*"
+            :title     "lowercase letters, digits, - and _, starting with a letter"
             :value     (:id @form*)
             :on-change #(swap! form* assoc :id (.. % -target -value))}]
-          [:div.form-text "Unique identifier. Use lowercase letters, digits, and hyphens."]]
+          [:div.form-text "Unique identifier, used in URLs and scripts: lowercase letters, digits, "
+           [:code "-"] " and " [:code "_"] ", starting with a letter, e.g. " [:code "madek-exporter"] "."]]
          [:div.mb-3
           [:label.form-label {:html-for "name"} "Name"]
           [:input.form-control

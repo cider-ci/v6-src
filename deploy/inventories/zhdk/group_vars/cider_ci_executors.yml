@@ -25,3 +25,8 @@ ci_executor_ssh_authorized_keys:
   - "{{ lookup('file', inventory_dir ~ '/files/ssh/manuel.pub') }}"
   - "{{ lookup('file', inventory_dir ~ '/files/ssh/nimaai.pub') }}"
   - "{{ lookup('file', inventory_dir ~ '/files/ssh/uvb.pub') }}"
+
+# PostgreSQL instances for the trials: 15 (leihs, madek until its migration)
+# and 18 (madek from 2026-12) side by side; see docs/executors/postgresql.md.
+ci_executor_trait_postgresql_versions: [15, 18]
+ci_executor_trait_postgresql_default_version: 15

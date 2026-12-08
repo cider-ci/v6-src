@@ -61,7 +61,6 @@ ci_executor_ssh_known_hosts:
 
 # Dispatch-marker traits, see ex01 host_vars for the rationale.
 ci_executor_extra_traits:
-  - "postgresql 15"
   # The leihs deploy jobs (zhdk-inventory cider-ci/job-components/deploy.yml)
   # require this custom trait; the test executors do not offer it.
   - zhdk-leihs-deploy

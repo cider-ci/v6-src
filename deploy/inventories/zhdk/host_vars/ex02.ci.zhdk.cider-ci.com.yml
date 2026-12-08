@@ -17,4 +17,3 @@ ci_executor_trait_translation_tools: true
 
 # Dispatch-marker traits, see ex01 host_vars for the rationale.
 ci_executor_extra_traits:
-  - "postgresql 15"

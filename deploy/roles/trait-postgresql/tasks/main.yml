@@ -8,8 +8,9 @@
     mode: '0751'
 
 - name: Add PGDG apt repository (deb822 format)
+  # the name is historic (one entry serves every version)
   ansible.builtin.deb822_repository:
-    name: "pgdg-trait-pg{{ ci_executor_trait_postgresql_version_major }}"
+    name: "pgdg-trait-pg{{ ci_executor_trait_postgresql_default_version }}"
     types: deb
     uris: https://apt.postgresql.org/pub/repos/apt
     suites: "{{ ansible_distribution_release }}-pgdg"
@@ -23,83 +24,13 @@
     update_cache: yes
   when: pgdg_trait_repo.changed
 
-- name: Install PostgreSQL {{ ci_executor_trait_postgresql_version_major }}
-  ansible.builtin.apt:
-    name:
-      - "postgresql-{{ ci_executor_trait_postgresql_version_major }}"
-      - "postgresql-client-{{ ci_executor_trait_postgresql_version_major }}"
-      - libpq-dev
-    state: present
-
-# (after the package install: the postgres user does not exist on a fresh host)
-- name: Ensure the parent of the ephemeral data dir exists
-  ansible.builtin.file:
-    path: "{{ ci_executor_trait_postgresql_data_dir | dirname }}"
-    state: directory
-    owner: postgres
-    group: postgres
-    mode: '0755'
-
-- name: Create trait config directory
-  ansible.builtin.file:
-    path: "{{ ci_executor_trait_postgresql_config_dir }}"
-    state: directory
-    owner: root
-    group: root
-    mode: '0755'
-
-- name: Deploy init script
-  ansible.builtin.template:
-    src: init.sh.j2
-    dest: "{{ ci_executor_trait_postgresql_config_dir }}/init.sh"
-    owner: root
-    group: root
-    mode: '0755'
-  notify: Restart trait postgresql
-
-- name: Deploy post script
-  ansible.builtin.template:
-    src: post.sh.j2
-    dest: "{{ ci_executor_trait_postgresql_config_dir }}/post.sh"
-    owner: root
-    group: root
-    mode: '0755'
-
-- name: Install postgresql env vars profile.d snippet
-  ansible.builtin.copy:
-    dest: "/etc/profile.d/cider-ci-trait-postgresql-{{ ci_executor_trait_postgresql_version_major }}.sh"
-    owner: root
-    group: root
-    mode: '0644'
-    content: |
-      export PG{{ ci_executor_trait_postgresql_version_major }}USER='{{ ci_executor_trait_postgresql_exec_user }}'
-      export PG{{ ci_executor_trait_postgresql_version_major }}PORT='{{ ci_executor_trait_postgresql_port }}'
-      export PG{{ ci_executor_trait_postgresql_version_major }}PASSWORD='{{ ci_executor_trait_postgresql_exec_user_password }}'
-      export PG{{ ci_executor_trait_postgresql_version_major }}DATABASE='{{ ci_executor_trait_postgresql_exec_user }}'
-      # Prefer the version-{{ ci_executor_trait_postgresql_version_major }} client binaries so pg_dump/pg_restore/psql
-      # match the server. Otherwise pg_wrapper may pick a newer client (17/18)
-      # whose dumps use params (e.g. transaction_timeout) the PG {{ ci_executor_trait_postgresql_version_major }} server rejects.
-      export PATH='{{ ci_executor_trait_postgresql_bin_dir }}:'"$PATH"
-
-- name: Install trait postgresql systemd service
-  ansible.builtin.template:
-    src: cider-ci-trait-postgresql.service.j2
-    dest: "/etc/systemd/system/{{ ci_executor_trait_postgresql_service_name }}.service"
-    owner: root
-    group: root
-    mode: '0644'
-  notify: Reload systemd
-
 - name: Register postgresql trait in executor traits file
   ansible.builtin.lineinfile:
     path: /etc/cider-ci/traits
     line: "postgresql"
 
-- name: Flush handlers
-  ansible.builtin.meta: flush_handlers
-
-- name: Enable and start trait postgresql service
-  ansible.builtin.service:
-    name: "{{ ci_executor_trait_postgresql_service_name }}"
-    state: started
-    enabled: yes
+- name: Provide one PostgreSQL instance per version
+  ansible.builtin.include_tasks: instance.yml
+  loop: "{{ ci_executor_trait_postgresql_versions }}"
+  loop_control:
+    loop_var: pg_version

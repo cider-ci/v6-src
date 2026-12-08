@@ -3,7 +3,9 @@
   ansible.builtin.systemd:
     daemon_reload: yes
 
+# every instance: the executor role notifies this after generating a locale
 - name: Restart trait postgresql
   ansible.builtin.service:
-    name: "{{ ci_executor_trait_postgresql_service_name }}"
+    name: "cider-ci-trait-postgresql-{{ item }}"
     state: restarted
+  loop: "{{ ci_executor_trait_postgresql_versions }}"

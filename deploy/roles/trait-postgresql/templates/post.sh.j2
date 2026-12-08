@@ -2,6 +2,8 @@
 # {{ ansible_managed }}
 
 PORT={{ ci_executor_trait_postgresql_port }}
+# this instance's binaries, not whatever pg_wrapper picks
+PATH={{ ci_executor_trait_postgresql_bin_dir }}:$PATH
 
 until pg_isready -p "$PORT" -q; do sleep 1; done
 

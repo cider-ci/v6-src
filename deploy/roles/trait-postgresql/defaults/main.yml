@@ -1,11 +1,20 @@
 ---
-ci_executor_trait_postgresql_version_major: 15
-ci_executor_trait_postgresql_port: "54{{ ci_executor_trait_postgresql_version_major }}"
+# One ephemeral PostgreSQL instance per listed major version, side by side:
+# port 54<ver>, env PG<ver>USER/PORT/PASSWORD/DATABASE, trait "postgresql <ver>".
+# Projects pick theirs by version (madek: PGVERSION in pg_env_set).
+ci_executor_trait_postgresql_versions: [15]
+# The version whose client binaries lead PATH for scripts that just call
+# psql/pg_dump; the others are reached via /usr/lib/postgresql/<ver>/bin.
+ci_executor_trait_postgresql_default_version: 15
 # PostgreSQL role (and password) the trials connect as; the name is historic
 # (the legacy CI's OS user) and kept so project configs keep working.
 ci_executor_trait_postgresql_exec_user: ci-exec-user
 ci_executor_trait_postgresql_exec_user_password: ci-exec-user
 ci_executor_trait_postgresql_max_connections: 500
+
+# Per instance, set from the version in tasks/instance.yml:
+ci_executor_trait_postgresql_version_major: "{{ ci_executor_trait_postgresql_default_version }}"
+ci_executor_trait_postgresql_port: "54{{ ci_executor_trait_postgresql_version_major }}"
 # NOT under /tmp: Debian trixie's systemd-tmpfiles ages out /tmp entries older
 # than 10 days (`q /tmp 1777 root root 10d`); it deleted untouched catalog
 # files of a cluster initialised 11 days earlier ("could not open file

@@ -210,7 +210,7 @@
     owner: root
     group: "{{ cider_ci_group }}"
     mode: '0640'
-  loop: "{{ ci_executor_extra_traits | default([]) }}"
+  loop: "{{ ci_executor_extra_traits | default([], true) }}"  # also when the key is left empty
   notify: Restart cider-ci-executor
 
 - name: Remove retired executor traits
@@ -220,7 +220,7 @@
     path: /etc/cider-ci/traits
     line: "{{ item }}"
     state: absent
-  loop: "{{ ci_executor_retired_traits | default([]) }}"
+  loop: "{{ ci_executor_retired_traits | default([], true) }}"
   notify: Restart cider-ci-executor
 
 - name: Check whether /etc/fstab mounts /tmp itself

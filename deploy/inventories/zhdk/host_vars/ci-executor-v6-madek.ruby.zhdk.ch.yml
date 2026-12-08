@@ -35,7 +35,6 @@ ci_executor_trait_gpg: true
 
 # Dispatch-marker traits, see ex01 host_vars for the rationale.
 ci_executor_extra_traits:
-  - "postgresql 15"
   # The madek deploy jobs (deploy/cider-ci/jobs/deploy-defaults.yml) require
   # this custom trait, as the legacy ci-executor-madek offered it; the test
   # executors do not.

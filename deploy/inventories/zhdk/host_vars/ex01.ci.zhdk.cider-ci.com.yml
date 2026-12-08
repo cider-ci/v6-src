@@ -23,5 +23,4 @@ ci_executor_trait_translation_tools: true
 # "postgresql 15" mirrors the versioned trait the leihs config expects
 # (the postgresql trait role provisions PG 15 and its PG15* env vars).
 ci_executor_extra_traits:
-  - "postgresql 15"
 

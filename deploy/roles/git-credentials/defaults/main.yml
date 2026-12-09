@@ -1,0 +1,14 @@
+---
+# Credentials git uses for https remotes as the service user: the server's
+# fetch of private projects, the executor's origin check (ls-remote) and
+# submodule fetches from their hosts. Stored in git's credential store
+# (~/.git-credentials, mode 0600) and never in a project's git_url, so they
+# stay out of the UI, the API, the backups and the trials' working trees.
+# See docs/private-repositories.md.
+#
+#   ci_git_credentials:
+#     - host: github.com
+#       username: x-access-token       # GitHub: any name, the token counts
+#       token: "{{ vault_github_fetch_token }}"
+#       # path: functional-swiss/leihs-sync   # optional: this repository only
+ci_git_credentials: []

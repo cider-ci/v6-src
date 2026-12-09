@@ -223,6 +223,31 @@
   loop: "{{ ci_executor_retired_traits | default([], true) }}"
   notify: Restart cider-ci-executor
 
+- name: Create the swap file
+  ansible.builtin.command:
+    cmd: "fallocate -l {{ ci_executor_swap_size_gb }}G /swapfile"
+    creates: /swapfile
+  when: ci_executor_swap_size_gb | int > 0
+  register: swapfile_created
+
+- name: Format the swap file
+  ansible.builtin.shell:
+    cmd: chmod 600 /swapfile && mkswap /swapfile
+  when: swapfile_created is changed
+
+- name: Mount the swap file at boot
+  ansible.posix.mount:
+    src: /swapfile
+    path: none
+    fstype: swap
+    opts: sw
+    state: present
+  when: ci_executor_swap_size_gb | int > 0
+
+- name: Enable the swap file now
+  ansible.builtin.command: swapon /swapfile
+  when: swapfile_created is changed
+
 - name: Check whether /etc/fstab mounts /tmp itself
   # A /tmp line in fstab makes systemd generate its own tmp.mount, required
   # by local-fs.target. Masking that one fails the target and the next boot

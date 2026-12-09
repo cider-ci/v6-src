@@ -23,6 +23,9 @@
     - role: server
       tags: [server]
 
+    - role: git-credentials
+      tags: [git-credentials]
+
     - role: reverse-proxy
       tags: [reverse-proxy]
 

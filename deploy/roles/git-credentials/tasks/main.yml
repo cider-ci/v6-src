@@ -1,0 +1,37 @@
+---
+# Runs after the role that creates the service user.
+- name: Write the service user's git credential store
+  ansible.builtin.copy:
+    dest: "{{ cider_ci_base_dir }}/.git-credentials"
+    owner: "{{ cider_ci_user }}"
+    group: "{{ cider_ci_group }}"
+    mode: '0600'
+    content: |
+      {% for c in ci_git_credentials %}
+      https://{{ c.username | urlencode }}:{{ c.token | urlencode }}@{{ c.host }}{% if c.path is defined %}/{{ c.path }}{% endif %}
+
+      {% endfor %}
+  when: ci_git_credentials | length > 0
+  no_log: true
+
+- name: Remove the credential store when no credentials are configured
+  ansible.builtin.file:
+    path: "{{ cider_ci_base_dir }}/.git-credentials"
+    state: absent
+  when: ci_git_credentials | length == 0
+
+- name: Use the credential store for the configured hosts
+  community.general.git_config:
+    name: "credential.https://{{ item }}.helper"
+    value: store
+    scope: global
+  become_user: "{{ cider_ci_user }}"
+  loop: "{{ ci_git_credentials | map(attribute='host') | unique | list }}"
+
+- name: Match credentials by repository path where a path is given
+  community.general.git_config:
+    name: "credential.https://{{ item }}.useHttpPath"
+    value: "true"
+    scope: global
+  become_user: "{{ cider_ci_user }}"
+  loop: "{{ ci_git_credentials | selectattr('path', 'defined') | map(attribute='host') | unique | list }}"

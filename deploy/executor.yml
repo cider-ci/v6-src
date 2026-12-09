@@ -20,6 +20,9 @@
     - role: executor
       tags: [executor]
 
+    - role: git-credentials
+      tags: [git-credentials]
+
     - role: trait-asdf
       when: ci_executor_trait_asdf | default(false)
       tags: [trait-asdf]

@@ -1,6 +1,14 @@
 ---
 # Provision application-level resources after the server is running.
 # Run after server.yml: ansible-playbook -i inventories/local-vms provision.yml
+#
+#   ci_admin_login / ci_admin_password   the first admin (created once)
+#   ci_server_external_base_url          optional: the public URL (GitHub
+#                                        sign-in redirects there; default
+#                                        http://localhost:3838 otherwise)
+#   ci_provision_seed_examples           default true: the demo project, the
+#                                        CIDER-CI v6 project and an executor
+#                                        record from ci_executor_token
 - hosts: cider_ci_server
   become: yes
 
@@ -9,13 +17,46 @@
       uri:
         url: "http://localhost:{{ ci_server_http_port }}/init"
         method: PUT
+        headers:
+          Accept: application/json   # without it the SPA page comes back and nothing is created
         body_format: json
         body:
           initial_admin:
             login: "{{ ci_admin_login }}"
             password: "{{ ci_admin_password }}"
         status_code: [200, 500]
-      failed_when: false
+        return_content: yes
+      register: init
+      # 500 "Expected no existing admin" is the normal second run
+      failed_when: init.status == 500 and 'Expected no existing admin' not in (init.content | default(''))
+      changed_when: init.status == 200
+
+    - name: Sign in as the admin to change settings
+      uri:
+        url: "http://localhost:{{ ci_server_http_port }}/sign-in/authenticate/password"
+        method: POST
+        headers:
+          Accept: application/json
+        body_format: json
+        body:
+          login: "{{ ci_admin_login }}"
+          password: "{{ ci_admin_password }}"
+      register: admin_session
+      when: ci_server_external_base_url is defined
+      no_log: true
+
+    - name: Set the external base URL
+      uri:
+        url: "http://localhost:{{ ci_server_http_port }}/admin/settings"
+        method: PATCH
+        headers:
+          Accept: application/json
+          Cookie: "{{ admin_session.cookies_string }}"
+        body_format: json
+        body:
+          external_base_url: "{{ ci_server_external_base_url }}"
+      when: ci_server_external_base_url is defined
+      changed_when: true
 
     - name: Seed executor record and demo project
       become_user: postgres
@@ -42,3 +83,4 @@
           ON CONFLICT DO NOTHING;
         named_args:
           token: "{{ ci_executor_token }}"
+      when: ci_provision_seed_examples | default(true)

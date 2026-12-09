@@ -20,6 +20,8 @@ ci_executor_tmp_on_disk: true
 # Traits removed from executors on deploy (the extra-trait lines are only ever
 # added). Set per inventory, e.g. the ZHdK group_vars.
 ci_executor_retired_traits: []
+# Swap file in GB, 0 for none (a small deploy executor building leihs wants a few)
+ci_executor_swap_size_gb: 0
 
 # Repositories the executor accepts trials for. An entry is a url pattern or
 # {url, branches, jobs}; a pattern is an exact value or a regex written as

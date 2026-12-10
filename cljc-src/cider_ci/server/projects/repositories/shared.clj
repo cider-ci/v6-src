@@ -8,6 +8,7 @@
    [cider-ci.utils.core :refer [keyword str presence]]
    [cider-ci.utils.nio :as nio]
    [clojure.string :as string :refer [blank? split trim]]
+   [me.raynes.fs :as fs]
    [taoensso.timbre :refer [debug info warn error spy]])
   (:import
    [org.eclipse.jgit.storage.file FileRepositoryBuilder]
@@ -39,4 +40,13 @@
              repository-or-id)]
     (assert (not (blank? id)))
     (str repositories-dir-path File/separator id)))
+
+(defn delete-repository-dir!
+  "Removes the project's bare repository from disk, if there is one. A fetch
+   in flight fails and is not retried for a deleted project."
+  [project-id]
+  (let [dir (File. ^String (repository-fs-path project-id))]
+    (when (.isDirectory dir)
+      (info "removing repository directory" (.getPath dir))
+      (fs/delete-dir dir))))
 

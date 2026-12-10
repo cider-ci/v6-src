@@ -25,7 +25,7 @@ feature 'Project admin actions' do
   scenario 'admin can delete a project' do
     visit "/projects/#{@project_id}"
     expect(page).to have_content 'Demo Repository'
-    click_button 'Delete project'
+    accept_confirm { click_button 'Delete project' }
     wait_until(10) { current_path == '/projects/' }
     expect(database[:repositories].where(id: @project_id).count).to eq 0
   end

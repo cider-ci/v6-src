@@ -1,5 +1,6 @@
 (ns cider-ci.server.resources.projects.project
   (:require
+    [cider-ci.server.projects.repositories.shared :as repo-shared]
     [cider-ci.server.projects.repositories.state.db :refer [db*] :rename {db* repo-state-db*}]
     [cider-ci.server.jobs.auto-trigger :as auto-trigger]
     [cider-ci.server.db.settings :as settings]
@@ -103,7 +104,12 @@
                                             (sql/where [:= :id project-id])
                                             (sql/returning :id))))]
     (if deleted
-      {:status 200 :body {:id project-id}}
+      (do
+        ;; the bare repository goes with the project: a later project with
+        ;; the same id must not inherit its objects (a private repository's
+        ;; objects ended up in a public project's store, Functional 2026-12-09)
+        (repo-shared/delete-repository-dir! project-id)
+        {:status 200 :body {:id project-id}})
       {:status 404 :body "Project not found"})))
 
 (def ^:private status-push-keys

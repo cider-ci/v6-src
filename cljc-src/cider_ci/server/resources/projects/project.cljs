@@ -326,9 +326,11 @@
            [repost-result]
            [:button.btn.btn-sm.btn-danger
             {:on-click (fn [_]
-                         (fetch-request "DELETE"
-                                        (project-url)
-                                        (fn [_] (set! js/window.location (path :projects)))))}
+                         (when (js/confirm (str "Delete the project " (project-id)
+                                                " with all its jobs and its repository on this server?"))
+                           (fetch-request "DELETE"
+                                          (project-url)
+                                          (fn [_] (set! js/window.location (path :projects))))))}
             [icons/delete] " Delete project"]])
         [:h3.mt-4 "Branches"]
         [branches-table]

@@ -12,13 +12,15 @@ feature 'Projects' do
       visit '/'
       click_on 'Projects'
       click_on 'New Project'
-      fill_in 'id', with: 'cider-ci-demo-project'
-      fill_in 'name', with: 'Cider-CI Demo-Project'
+      # not 'cider-ci-demo-project': creating a project clears its directory,
+      # and that id is the fixture bare repository other specs read
+      fill_in 'id', with: 'created-project'
+      fill_in 'name', with: 'Created Project'
       fill_in 'git_url', with: 'https://github.com/cider-ci/cider-ci_demo-project-bash.git'
       click_on 'Create'
-      expect(page).to have_current_path('/projects/cider-ci-demo-project', ignore_query: true)
+      expect(page).to have_current_path('/projects/created-project', ignore_query: true)
       visit '/projects/'
-      wait_until(10) { tr_project('cider-ci-demo-project') }
+      wait_until(10) { tr_project('created-project') }
     end
 
     scenario 'refuses a project id that is not a slug (it ends up in URLs)' do
@@ -44,6 +46,37 @@ feature 'Projects' do
       expect(res.code).to eq '422'
       expect(res.body).to match(/lowercase letters/)
       expect(database[:repositories].count).to eq 0
+    end
+
+    scenario 'deleting a project removes its repository on disk; a stale directory does not seed a new project' do
+      # the bare repository of a deleted project must not live on: a new
+      # project with the same id would inherit its objects (Functional,
+      # 2026-12-09: a private repository's objects in a public project's store)
+      fixture = Pathname.new(__FILE__).join('../../../../fixtures/trigger-filter-repo.git').realdirpath
+      repo_dir = PROJECT_DIR.join('data/repositories/reused-id')
+      database[:repositories].insert(id: 'reused-id', name: 'Reused', git_url: "file://#{fixture}",
+                                     branch_trigger_include_match: '^__none__$')
+      reload_server_repository_state
+      sleep 1
+      visit '/projects/reused-id'
+      find('button', text: /Fetch/).click
+      wait_until(30) { database[:branches].where(repository_id: 'reused-id').count > 0 }
+      expect(repo_dir.join('refs')).to exist
+
+      accept_confirm { click_on 'Delete project' }
+      wait_until(10) { database[:repositories].where(id: 'reused-id').count == 0 }
+      wait_until(10) { !repo_dir.exist? }
+
+      # a directory left behind by other means is cleared on create
+      repo_dir.mkpath
+      repo_dir.join('stale').write('x')
+      visit '/projects/new'
+      fill_in 'id', with: 'reused-id'
+      fill_in 'name', with: 'Reused again'
+      fill_in 'git_url', with: "file://#{fixture}"
+      click_on 'Create'
+      expect(page).to have_current_path('/projects/reused-id', ignore_query: true)
+      expect(repo_dir.join('stale')).not_to exist
     end
 
     scenario 'lists projects ordered by id' do

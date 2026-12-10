@@ -1,5 +1,6 @@
 (ns cider-ci.server.resources.projects.main
   (:require
+    [cider-ci.server.projects.repositories.shared :as repo-shared]
     [cider-ci.server.projects.repositories.state.db :refer [db*] :rename {db* repo-state-db*}]
     [cider-ci.server.status-pushes.github :as github]
     [cider-ci.utils.core :refer [presence]]
@@ -24,6 +25,9 @@
     (throw (ex-info (str "The project id must consist of lowercase letters, digits, '-' and '_', "
                          "and start with a letter: '" (:id data) "' does not.")
                     {:status 422})))
+  ;; a directory left behind (a deleted project of the same id, a crash)
+  ;; must not seed the new project's store
+  (repo-shared/delete-repository-dir! (:id data))
   (let [res (-> (sql/insert-into :repositories)
                 (sql/values [data])
                 (sql/returning :*)

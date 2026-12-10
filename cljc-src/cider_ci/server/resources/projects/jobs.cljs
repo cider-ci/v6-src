@@ -999,6 +999,27 @@
          {:href filter-url}
          [icons/server] " Match executors"]]])))
 
+(defn- resources-panel
+  "The task's exclusive global resources and, while it is pending, the
+   active trials holding them."
+  [task]
+  (when-let [rs (seq (:exclusive_global_resources task))]
+    [:<>
+     [:h5.mt-3 "Exclusive global resources"]
+     [:p.small.text-muted.mb-1 "At most one trial runs per resource, across all jobs and executors."]
+     [:div.d-flex.align-items-center.flex-wrap.gap-1.exclusive-global-resources
+      (for [r rs] ^{:key r} [:span.badge.bg-warning.text-dark r])]
+     (when-let [hs (seq (:resource_holders task))]
+       [:div.resource-holders.mt-2
+        (for [h hs]
+          ^{:key (:trial_id h)}
+          [:div.small
+           "waiting for " [:code (:resources h)] ", held by trial "
+           [:a {:href (path :trial {:trial-id (:trial_id h)})} (:state h)]
+           " of task " (:task_name h) " in job "
+           [:a {:href (path :project-job {:project-id (:project_id h) :commit-id (:commit_id h) :job-id (:job_id h)})}
+            (:job_key h)]])])]))
+
 (defn- ports-panel [ports]
   (when (seq ports)
     [:<>
@@ -1069,6 +1090,7 @@
         [task-trials-panel (:trials task) (:id task)]
         [commit-signature-line (:commit_signature task)]
         [traits-panel (:traits spec) (:commit_signature task)]
+        [resources-panel task]
         [env-vars-panel (:environment_variables spec)]
         [ports-panel (:ports spec)]
         [scripts-dag-panel spec]

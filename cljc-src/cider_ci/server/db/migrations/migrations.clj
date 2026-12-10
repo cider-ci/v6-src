@@ -94,6 +94,8 @@
         :down (partial exec-resource-sql! "migrations/00045_api_tokens_down.sql")}
     46 {:up (partial exec-resource-sql! "migrations/00046_project_id_slug_up.sql")
         :down (partial exec-resource-sql! "migrations/00046_project_id_slug_down.sql")}
+    47 {:up (partial exec-resource-sql! "migrations/00047_exclusive_global_resources_up.sql")
+        :down (partial exec-resource-sql! "migrations/00047_exclusive_global_resources_down.sql")}
     ))
 
 (defn available []

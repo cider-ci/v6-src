@@ -207,9 +207,26 @@
                                             attempts, next_attempt_at
                                      FROM job_status_pushes WHERE job_id = ?" (:id job)]))))))
 
+(defn- resource-holders
+  "The active trials holding one of the task's exclusive global resources:
+   what a pending task with such resources is waiting for."
+  [task-id]
+  (jdbc/execute! (get-ds)
+    ["SELECT at.id AS trial_id, at.state, atk.name AS task_name, j.key AS job_key, j.id AS job_id,
+            j.project_id, j.commit_id,
+            array_to_string(ARRAY(SELECT unnest(atk.exclusive_global_resources)
+                                  INTERSECT SELECT unnest(tsk.exclusive_global_resources)), ', ') AS resources
+      FROM tasks tsk
+      JOIN tasks atk ON atk.exclusive_global_resources && tsk.exclusive_global_resources AND atk.id <> tsk.id
+      JOIN trials at ON at.task_id = atk.id AND at.state IN ('dispatching', 'executing')
+      JOIN jobs j ON j.id = atk.job_id
+      WHERE tsk.id = ?" task-id]
+    {:builder-fn next.jdbc.result-set/as-unqualified-lower-maps}))
+
 (defn- get-task-with-trials [project-id job-id task-id]
   (when-let [task (first (jdbc-sql/query (get-ds)
-                           (-> (sql/select :t.id :t.name :t.state :t.spec :t.created_at :j.commit_id)
+                           (-> (sql/select :t.id :t.name :t.state :t.spec :t.created_at :j.commit_id
+                                           [[:array_to_json :t.exclusive_global_resources] :exclusive_global_resources])
                                (sql/from [:tasks :t])
                                (sql/join [:jobs :j] [:= :j.id :t.job_id])
                                (sql/where [:= :t.id (java.util.UUID/fromString task-id)])
@@ -218,6 +235,7 @@
                                sql-format)))]
     (assoc task
            :trials (get-trials-for-task (:id task))
+           :resource_holders (when (= "pending" (:state task)) (resource-holders (:id task)))
            :commit_signature (commit-signature (:commit_id task)))))
 
 

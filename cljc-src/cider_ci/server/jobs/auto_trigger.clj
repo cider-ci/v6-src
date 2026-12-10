@@ -72,6 +72,20 @@
       :else        0)))
 
 
+(defn task-resources-literal
+  "PostgreSQL text[] literal of a task spec's exclusive_global_resources:
+   map form {name: true} (truthy entries) or list form [name]. Names are
+   kept as written (legacy parity: deploy jobs lock their target host name)."
+  [task-spec]
+  (let [res   (:exclusive_global_resources task-spec)
+        names (cond
+                (map? res)        (->> res (filter (comp true? val)) (map key))
+                (sequential? res) res
+                :else             [])
+        ;; not `name`: a keyword made from "/tmp/x.lock" would lose its "namespace"
+        as-str (fn [k] (str/trim (if (keyword? k) (subs (str k) 1) (str k))))]
+    (str "{" (->> names (map #(str "\"" (as-str %) "\"")) (str/join ",")) "}")))
+
 (defn insert-task!
   "Inserts one task row for job-id from a decomposed task spec, deriving the
    traits (text[]) and load columns from the spec. Shared by the auto-trigger
@@ -80,12 +94,13 @@
    executor regardless of the required traits)."
   [tx job-id task-id task-spec]
   (jdbc/execute-one! tx
-    ["INSERT INTO tasks (id, job_id, name, state, spec, traits, load, priority)
-      VALUES (?, ?, ?, 'pending', ?, CAST(? AS text[]), ?, ?)"
+    ["INSERT INTO tasks (id, job_id, name, state, spec, traits, load, priority, exclusive_global_resources)
+      VALUES (?, ?, ?, 'pending', ?, CAST(? AS text[]), ?, ?, CAST(? AS text[]))"
      task-id job-id (:name task-spec) task-spec
      (task-traits-literal task-spec)
      (double (or (:load task-spec) 1.0))
-     (spec-priority task-spec)]))
+     (spec-priority task-spec)
+     (task-resources-literal task-spec)]))
 
 
 (defn initial-job-state

@@ -1,5 +1,6 @@
 (ns cider-ci.server.executors.handler
   (:require
+    [clojure.set :as set]
     [cheshire.core :as json]
     [cider-ci.server.db.core :refer [get-ds]]
     [cider-ci.server.executors.auth :as auth]
@@ -56,6 +57,7 @@
           tsk.name AS task_name,
           tsk.spec AS task_spec,
           tsk.load AS task_load,
+          tsk.exclusive_global_resources AS task_resources,
           j.id     AS job_id,
           j.key    AS job_key,
           j.commit_id,
@@ -84,6 +86,15 @@
      AND cider_ci_signature_accepted(c.signature_fingerprint, e.accepted_gpg_keys)
      AND tsk.load <= ?
      AND (
+       tsk.exclusive_global_resources = '{}'
+       OR NOT EXISTS (
+         -- exclusive_global_resources: no other active trial holds one of them
+         SELECT 1 FROM trials at JOIN tasks atk ON atk.id = at.task_id
+         WHERE at.state IN ('dispatching', 'executing')
+           AND atk.exclusive_global_resources && tsk.exclusive_global_resources
+       )
+     )
+     AND (
        tsk.spec->>'dispatch_storm_delay_seconds' IS NULL
        OR NOT EXISTS (
          SELECT 1 FROM trials t2
@@ -109,18 +120,24 @@
                      []
                      (jdbc/execute! tx [candidates-query (:id executor) budget
                                         (int (Math/ceil budget))]))
-        raw-trials (loop [remaining budget, candidates candidates, trials []]
+        resources  (fn [trial] (set (some-> ^java.sql.Array (:task_resources trial) .getArray seq)))
+        ;; the query saw no active holder, but two candidates of one batch may
+        ;; want the same exclusive global resource: the first takes it
+        raw-trials (loop [remaining budget, candidates candidates, trials [], claimed #{}]
                      (if-let [trial (first candidates)]
-                       (let [load (double (or (:task_load trial) 1.0))]
-                         (if (<= load remaining)
+                       (let [load (double (or (:task_load trial) 1.0))
+                             res  (resources trial)]
+                         (if (and (<= load remaining)
+                                  (empty? (set/intersection res claimed)))
                            (do
                              (jdbc/execute-one! tx
                                ["UPDATE trials
                                  SET state = 'dispatching', executor_id = ?, dispatched_at = now(), updated_at = now()
                                  WHERE id = ?"
                                 (:id executor) (:id trial)])
-                             (recur (- remaining load) (rest candidates) (conj trials trial)))
-                           (recur remaining (rest candidates) trials)))
+                             (recur (- remaining load) (rest candidates) (conj trials trial)
+                                    (set/union claimed res)))
+                           (recur remaining (rest candidates) trials claimed)))
                        trials))]
     (mapv (fn [t]
             {:id         (str (:id t))

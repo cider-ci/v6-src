@@ -3,6 +3,7 @@
     [next.jdbc :as jdbc]
     [cider-ci.server.db.core :as db]
     [clj-yaml.core :as yaml]
+    [cider-ci.server.db.migrations.repair-ssh-signatures :as repair-ssh-signatures]
     [cider-ci.server.db.migrations.utils :refer [exec-resource-sql!]]
     [clojure.pprint :refer [pprint]]
     [clojure.java.io :as io]
@@ -96,6 +97,10 @@
         :down (partial exec-resource-sql! "migrations/00046_project_id_slug_down.sql")}
     47 {:up (partial exec-resource-sql! "migrations/00047_exclusive_global_resources_up.sql")
         :down (partial exec-resource-sql! "migrations/00047_exclusive_global_resources_down.sql")}
+    48 {:up (fn [ds]
+              (exec-resource-sql! "migrations/00048_ssh_signing_keys_up.sql" ds)
+              (repair-ssh-signatures/repair! ds))
+        :down (partial exec-resource-sql! "migrations/00048_ssh_signing_keys_down.sql")}
     ))
 
 (defn available []

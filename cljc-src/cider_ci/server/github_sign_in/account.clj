@@ -11,6 +11,7 @@
     [cider-ci.server.projects.repositories.commits :as repo-commits]
     [cider-ci.utils.core :refer [presence]]
     [cider-ci.utils.git-gpg :as git-gpg]
+    [cider-ci.utils.ssh-sig :as ssh-sig]
     [cider_ci.server.entities.users :as users]
     [clojure.string :as str]
     [honey.sql :refer [format] :rename {format sql-format}]
@@ -116,6 +117,40 @@
                                 WHERE user_id = ? AND source = 'github'" user-id])]
       (repo-commits/retroactive-verify! tx ascii_key fingerprint user-id))))
 
+(defn- sync-ssh-signing-keys!
+  "As sync-gpg-keys!, for the account's SSH signing keys ([{:key \"ssh-ed25519
+  AAAA...\" :title ...}])."
+  [tx user-id login ssh-keys]
+  (let [parsed (keep (fn [{line :key title :title}]
+                       (if-let [k (ssh-sig/parse-public-key line)]
+                         (assoc k :title (presence title))
+                         (do (warn "GitHub sign-in: cannot parse an SSH signing key of" login) nil)))
+                     ssh-keys)
+        wanted (set (map :fingerprint parsed))]
+    (doseq [{:keys [id fingerprint]}
+            (jdbc/execute! tx ["SELECT id, fingerprint FROM ssh_signing_keys
+                                WHERE user_id = ? AND source = 'github'" user-id])]
+      (when-not (wanted fingerprint)
+        (repo-commits/revoke-ssh-fingerprint! tx fingerprint id)
+        (jdbc/execute-one! tx ["DELETE FROM ssh_signing_keys WHERE id = ?" id])))
+    (doseq [{:keys [fingerprint key_type public_key title]} parsed]
+      ;; a fingerprint added manually or owned by another account is kept
+      (when-not (jdbc/execute-one!
+                  tx ["INSERT INTO ssh_signing_keys (fingerprint, key_type, public_key, name, description, user_id, source)
+                       VALUES (?, ?, ?, ?, ?, ?, 'github')
+                       ON CONFLICT (fingerprint) DO UPDATE
+                         SET name = EXCLUDED.name, updated_at = now()
+                         WHERE ssh_signing_keys.user_id = EXCLUDED.user_id AND ssh_signing_keys.source = 'github'
+                       RETURNING id"
+                      fingerprint key_type public_key (or title (str "GitHub " fingerprint))
+                      (str "Imported from the GitHub account " login) user-id])
+        (info (str "GitHub sign-in of user " user-id ": the SSH signing key " fingerprint
+                   " is already configured, skipped"))))
+    (doseq [{:keys [public_key fingerprint]}
+            (jdbc/execute! tx ["SELECT public_key, fingerprint FROM ssh_signing_keys
+                                WHERE user_id = ? AND source = 'github'" user-id])]
+      (repo-commits/retroactive-verify-ssh! tx public_key fingerprint user-id))))
+
 
 ;;; avatar ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -138,11 +173,13 @@
   "Creates or updates the account and returns the user (as for sessions).
   gpg-keys (or avatar) nil means they could not be fetched: the imported
   keys (image) are kept."
-  [tx {:keys [user emails gpg-keys avatar]} {admin? :admin}]
+  [tx {:keys [user emails gpg-keys ssh-signing-keys avatar]} {admin? :admin}]
   (let [user-id (upsert-user! tx user admin?)]
     (sync-email-addresses! tx user-id emails)
     (when gpg-keys
       (sync-gpg-keys! tx user-id (:login user) gpg-keys))
+    (when ssh-signing-keys
+      (sync-ssh-signing-keys! tx user-id (:login user) ssh-signing-keys))
     (when avatar
       (store-avatar! tx user-id avatar))
     (jdbc/execute-one! tx (-> users/base-query

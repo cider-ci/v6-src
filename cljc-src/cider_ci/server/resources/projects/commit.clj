@@ -1,5 +1,6 @@
 (ns cider-ci.server.resources.projects.commit
   (:require
+    [cider-ci.server.projects.repositories.signature-info :as signature-info]
     [cider-ci.server.projects.submodule-resolutions :as submodule-resolutions]
     [cider-ci.server.status-pushes.github :as github]
     [honey.sql :refer [format] :rename {format sql-format}]
@@ -22,16 +23,8 @@
         [:c.committer_date  :committer_date]
         [:c.subject :subject]
         [:c.body    :body]
-        [:c.created_at :created_at]
-        [[:case [:not= :c.signature nil] true :else false] :is_signed]
-        [:c.signature_fingerprint :signature_fingerprint]
-        [:gk.name :signing_key_name]
-        [:gk.user_id :signing_key_user_id]
-        [:u.name :signing_key_user_name]
-        [[:coalesce :u.login :u.github_login] :signing_key_user_login])
+        [:c.created_at :created_at])
       (sql/from [:commits :c])
-      (sql/left-join [:gpg_keys :gk] [:= :gk.fingerprint :c.signature_fingerprint])
-      (sql/left-join [:users :u] [:= :u.id :gk.user_id])
       (sql/where [:= :c.id commit-id])))
 
 
@@ -116,6 +109,8 @@
                                 (map :parent_id))
           tree-attachments (jdbc/execute! tx (sql-format (tree-attachments-sql (:tree_id commit))))]
       {:body (-> commit
+                 ;; is_signed, signature_type, the verified fingerprint and its key's owner
+                 (merge (signature-info/signature-info tx commit-id))
                  (assoc :parents parents)
                  (assoc :tree_attachments tree-attachments)
                  (assoc :origin_url (github/commit-url (:git_url repo) commit-id))

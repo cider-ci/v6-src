@@ -7,6 +7,7 @@
   (:require [cider-ci.utils.core :refer [keyword str]])
   (:require
     [cider-ci.utils.git-gpg :as git-gpg]
+    [cider-ci.utils.ssh-sig :as ssh-sig]
     [cider-ci.utils.system :as system]
     [clj-commons-exec :as commons-exec]
     ; TODO replace all the clj-time stuff
@@ -23,11 +24,16 @@
   (let [res (system/exec!
               ["git" "cat-file" "-p"  id]
               {:dir repository-path})
-        cat-file-commit (:out res)
-        signature (git-gpg/extract-ascii-commit-signature cat-file-commit)
-        signed_message (git-gpg/cat-file-commit-wo-signature cat-file-commit)]
-    {:signature signature
-     :signed_message signed_message}))
+        cat-file-commit (:out res)]
+    ;; a commit carries one gpgsig header: a PGP block or an SSH one
+    (if-let [ssh-signature (ssh-sig/extract-armored-signature cat-file-commit)]
+      {:signature      ssh-signature
+       :signature_type "ssh"
+       :signed_message (ssh-sig/cat-file-commit-wo-signature cat-file-commit)}
+      (let [signature (git-gpg/extract-ascii-commit-signature cat-file-commit)]
+        {:signature      signature
+         :signature_type (when signature "pgp")
+         :signed_message (git-gpg/cat-file-commit-wo-signature cat-file-commit)}))))
 
 ;##############################################################################
 

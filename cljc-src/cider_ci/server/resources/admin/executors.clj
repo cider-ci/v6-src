@@ -67,19 +67,23 @@
 
 
 (defn- with-known-gpg-keys
-  "Adds what the server knows about the executor's accepted GPG keys: the
-   key's name and owner when a gpg_keys row has the (primary) fingerprint.
-   A key unknown to the server never verifies a commit, so no trial of a
-   commit signed with it is dispatched; the executor page says so."
+  "Adds what the server knows about the executor's accepted signing keys
+   (GPG and SSH): the key's name and owner when a gpg_keys or
+   ssh_signing_keys row has the (primary) fingerprint. A key unknown to the
+   server never verifies a commit, so no trial of a commit signed with it is
+   dispatched; the executor page says so."
   [tx entries]
   (let [fps   (keep :fingerprint entries)
         known (when (seq fps)
                 (->> (jdbc/execute! tx
-                       ["SELECT gk.fingerprint, gk.name, u.id AS user_id, u.name AS user_name,
+                       ["SELECT k.fingerprint, k.name, u.id AS user_id, u.name AS user_name,
                                u.login, u.github_login
-                         FROM gpg_keys gk LEFT JOIN users u ON u.id = gk.user_id
-                         WHERE gk.fingerprint = ANY(CAST(? AS text[]))"
-                        (str "{" (str/join "," fps) "}")])
+                         FROM (SELECT fingerprint, name, user_id FROM gpg_keys
+                               UNION ALL
+                               SELECT fingerprint, name, user_id FROM ssh_signing_keys) k
+                         LEFT JOIN users u ON u.id = k.user_id
+                         WHERE k.fingerprint = ANY(?)"
+                        (into-array String fps)])
                      (map (fn [{:keys [fingerprint name user_id user_name login github_login]}]
                             [fingerprint {:name name :user_id user_id :user_name user_name
                                           :user_login (or login github_login)}]))
@@ -123,7 +127,7 @@
                                    array_to_string(traits, ',') AS traits,
                                    max_load, enabled, last_seen_at,
                                    to_json(accepted_repositories) AS accepted_repositories,
-                                   accepted_gpg_keys
+                                   accepted_gpg_keys, openssh_version
                             FROM executors WHERE id = ?::uuid"
                           executor-id])]
              (let [trials (fetch-current-trials tx executor-id)]

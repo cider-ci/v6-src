@@ -314,6 +314,12 @@
         ["UPDATE executors SET accepted_gpg_keys = ?::jsonb
           WHERE id = ? AND accepted_gpg_keys IS DISTINCT FROM ?::jsonb"
          entries (:id executor) entries])))
+  ;; needed on the executor to verify SSH signatures; shown on its page
+  (when (contains? body :openssh_version)
+    (let [v (some-> (:openssh_version body) str)]
+      (jdbc/execute-one! tx
+        ["UPDATE executors SET openssh_version = ? WHERE id = ? AND openssh_version IS DISTINCT FROM ?"
+         v (:id executor) v])))
   (when (sequential? (:trials_being_processed body))
     (reconcile-lost-trials! tx executor (:trials_being_processed body)))
   (let [reported-load  (double (or (:available_load body) 1.0))

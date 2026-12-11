@@ -875,28 +875,34 @@
 (defn- signature-filter-param
   "The executors' `signature` filter for this commit: its verified
    fingerprint, or `none` (unsigned or untrusted: only executors without
-   accepted GPG keys run it)."
+   accepted keys run it)."
   [{:keys [signature_fingerprint]}]
   (or (not-empty signature_fingerprint) "none"))
 
 (defn- commit-signature-line
   "Like the traits: which executors can run this job's commit at all."
-  [{:keys [is_signed signature_fingerprint signing_key_name
+  [{:keys [is_signed signature_type signature_fingerprint signature_key_fingerprint signing_key_name
            signing_key_user_id signing_key_user_name signing_key_user_login] :as sig}]
   (when sig
-    (let [filter-url (str (path :executors {}) "?signature=" (signature-filter-param sig))
-          restricted " – only executors without accepted GPG keys run it"]
+    (let [filter-url (str (path :executors {}) "?signature="
+                          (js/encodeURIComponent (signature-filter-param sig)))
+          ssh?       (= "ssh" signature_type)
+          restricted " – only executors without accepted keys run it"]
       [:p.small.mb-2.commit-signature
        [:span.text-muted "Commit signature: "]
        (cond
          (not is_signed)
          [:span [icons/unsigned] " unsigned" restricted]
 
+         (and (empty? signature_fingerprint) ssh?)
+         [:span [icons/unknown-signature] " signed with the SSH key "
+          [:code.small signature_key_fingerprint] ", which is not trusted" restricted]
+
          (empty? signature_fingerprint)
-         [:span [icons/unknown-signature] " signed, but the signing key is not trusted" restricted]
+         [:span [icons/unknown-signature] " signed with a GPG key that is not trusted" restricted]
 
          :else
-         [:span [icons/signed] " signed by "
+         [:span [icons/signed] (if ssh? " signed with an SSH key by " " signed by ")
           (if signing_key_user_id
             ;; the key's owner as avatar; the key is named in the tooltip
             [avatar/avatar {:user-id signing_key_user_id

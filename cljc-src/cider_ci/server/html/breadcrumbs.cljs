@@ -37,7 +37,7 @@
   "[{:label :href :icon :code?} ...] for the routing state, root first."
   [{:keys [name path-params]}]
   (let [{:keys [project-id commit-id job-id task-id branch-name blob-path
-                user-id executor-id gpg-key-id trial-id]} path-params
+                user-id executor-id gpg-key-id ssh-signing-key-id trial-id]} path-params
         projects  [{:label "Projects" :href (path :projects) :icon :projects}]
         project   (conj projects {:label project-id :href (path :project {:project-id project-id})})
         commit    (conj project {:label (shorten commit-id) :code? true
@@ -74,6 +74,12 @@
       :user-gpg-keys                (conj user {:label "GPG keys"})
       :user-gpg-key                 (conj user {:label "GPG keys" :href (path :user-gpg-keys {:user-id user-id})}
                                           {:label (lbl :gpg-key-id gpg-key-id (shorten gpg-key-id))})
+      :user-ssh-signing-keys        (conj user {:label "SSH signing keys"})
+      :user-ssh-signing-key         (conj user {:label "SSH signing keys" :href (path :user-ssh-signing-keys {:user-id user-id})}
+                                          {:label (lbl :ssh-signing-key-id ssh-signing-key-id (shorten ssh-signing-key-id))})
+      :admin-ssh-signing-keys       (conj admin {:label "Global SSH signing keys" :href (path :admin-ssh-signing-keys {})})
+      :admin-ssh-signing-key        (conj admin {:label "Global SSH signing keys" :href (path :admin-ssh-signing-keys {})}
+                                          {:label (lbl :ssh-signing-key-id ssh-signing-key-id (shorten ssh-signing-key-id))})
       :executors                    executors
       :executor-new                 (conj executors {:label "New"})
       :executor-detail              executor

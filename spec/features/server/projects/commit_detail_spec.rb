@@ -47,7 +47,7 @@ feature 'Commit detail page' do
                   signed_message: 'message')
 
     visit "/projects/#{@project_id}/commits/#{cid}"
-    expect(page).to have_content 'Signed, but the signing key is not trusted'
+    expect(page).to have_content 'Signed with a GPG key that is not trusted'
   end
 
   scenario 'signed and trusted commit shows trusted key info' do

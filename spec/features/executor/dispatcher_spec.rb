@@ -390,6 +390,27 @@ feature 'Dispatcher' do
       expect(dispatched_count(one_key, signature_fingerprint: nil)).to eq 0
     end
 
+    # SSH entries ride in the same list; their SHA256 fingerprints are
+    # base64 and must not be upper-cased like the hex GPG ones
+    scenario 'a commit verified by an accepted SSH key is dispatched, case sensitively' do
+      ssh_fp  = 'SHA256:LRxWkvyjEocCbc06tZZRNs67vCFUg1NTk5jnwPwOTrw'
+      ssh_key = [{ type: 'ssh', fingerprint: ssh_fp, fingerprints: [ssh_fp], key_type: 'ssh-ed25519', comment: 'c' }]
+      expect(dispatched_count(one_key + ssh_key, signature_fingerprint: ssh_fp)).to eq 1
+      stored = stored_accepted_gpg_keys
+      expect(stored.last).to include('type' => 'ssh', 'fingerprint' => ssh_fp, 'fingerprints' => [ssh_fp])
+      expect(stored.first['fingerprints']).to eq [primary, subkey]
+
+      database[:trials].update(state: 'pending', executor_id: nil)
+      database[:commits].update(signature_fingerprint: ssh_fp.swapcase)
+      _, body = executor_sync(token, accepted_gpg_keys: one_key + ssh_key)
+      expect(body['trials_to_execute'].length).to eq 0
+
+      # an executor with GPG keys only does not get the SSH-signed commit
+      database[:commits].update(signature_fingerprint: ssh_fp)
+      _, body = executor_sync(token, accepted_gpg_keys: one_key)
+      expect(body['trials_to_execute'].length).to eq 0
+    end
+
     scenario 'a trial without a commit row is only dispatched to executors without keys' do
       seed_executor
       seed_pending_trial

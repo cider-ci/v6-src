@@ -8,6 +8,7 @@
     [cider-ci.server.jobs.generate :as generate]
     [cider-ci.server.projects.repositories.project-configuration.direct :as config]
     [cider-ci.server.projects.repositories.shared :as shared]
+    [cider-ci.server.projects.repositories.signature-info :as signature-info]
     [cider-ci.utils.cron :as cron]
     [clojure.string :as str]
     [honey.sql :refer [format] :rename {format sql-format}]
@@ -170,19 +171,10 @@
         sql-format)))
 
 (defn- commit-signature
-  "Whether the job's commit is signed and by which trusted key: executors
-   with accepted GPG keys only run commits verified by one of them."
+  "Whether the job's commit is signed and by which trusted key (GPG or SSH):
+   executors with accepted keys only run commits verified by one of them."
   [commit-id]
-  (first (jdbc-sql/query (get-ds)
-           ["SELECT (c.signature IS NOT NULL) AS is_signed, c.signature_fingerprint,
-                    gk.name AS signing_key_name,
-                    u.id AS signing_key_user_id,
-                    u.name AS signing_key_user_name,
-                    COALESCE(u.login, u.github_login) AS signing_key_user_login
-             FROM commits c
-             LEFT JOIN gpg_keys gk ON gk.fingerprint = c.signature_fingerprint
-             LEFT JOIN users u ON u.id = gk.user_id
-             WHERE c.id = ?" commit-id])))
+  (signature-info/signature-info (get-ds) commit-id))
 
 (defn- get-job-with-tasks [project-id job-id]
   (when-let [job (first (jdbc-sql/query (get-ds)

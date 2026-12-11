@@ -151,6 +151,16 @@
            (do (warn "GitHub sign-in: cannot fetch the GPG keys:" (ex-message e)) nil)
            (throw e)))))
 
+(defn- fetch-ssh-signing-keys
+  "The SSH signing keys of the GitHub user (not the authentication keys of
+  `/keys`), or nil when they cannot be fetched (best effort, as above)."
+  [config token login]
+  (try (api-get config token (str "/users/" (codec/url-encode login) "/ssh_signing_keys?per_page=100"))
+       (catch clojure.lang.ExceptionInfo e
+         (if (::github-error (ex-data e))
+           (do (warn "GitHub sign-in: cannot fetch the SSH signing keys:" (ex-message e)) nil)
+           (throw e)))))
+
 
 ;;; handlers ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -198,8 +208,10 @@
     (if-let [rule (core/matching-rule (:rules config) memberships)]
       (let [emails (core/verified-emails (api-get config token "/user/emails?per_page=100"))
             gpg-keys (fetch-gpg-keys config token (:login user))
+            ssh-signing-keys (fetch-ssh-signing-keys config token (:login user))
             avatar (fetch-avatar (:avatar_url user))
-            account (account/sync! tx {:user user :emails emails :gpg-keys gpg-keys :avatar avatar} rule)
+            account (account/sync! tx {:user user :emails emails :gpg-keys gpg-keys
+                                       :ssh-signing-keys ssh-signing-keys :avatar avatar} rule)
             session (sessions/create account request)]
         (info (str "GitHub sign-in of user " (:id account) " by the rule "
                    (:organization rule) (some->> (:team rule) (str "/"))

@@ -107,7 +107,14 @@
            :auth-http-unsafe #{:self}}]
      ["/:gpg-key-id" {:name :user-gpg-key
                       :auth-http-safe #{:self :admin}
-                      :auth-http-unsafe #{:self :admin}}]]]])
+                      :auth-http-unsafe #{:self :admin}}]]
+    ["/ssh-signing-keys"
+     ["/" {:name :user-ssh-signing-keys
+           :auth-http-safe #{:self :admin}
+           :auth-http-unsafe #{:self}}]
+     ["/:ssh-signing-key-id" {:name :user-ssh-signing-key
+                              :auth-http-safe #{:self :admin}
+                              :auth-http-unsafe #{:self :admin}}]]]])
 
 (def admin
   ["/admin"
@@ -125,7 +132,14 @@
           :auth-http-unsafe #{:admin}}]
     ["/:gpg-key-id" {:name :admin-gpg-key
                      :auth-http-safe #{:admin}
-                     :auth-http-unsafe #{:admin}}]]])
+                     :auth-http-unsafe #{:admin}}]]
+   ["/ssh-signing-keys"
+    ["/" {:name :admin-ssh-signing-keys
+          :auth-http-safe #{:admin}
+          :auth-http-unsafe #{:admin}}]
+    ["/:ssh-signing-key-id" {:name :admin-ssh-signing-key
+                             :auth-http-safe #{:admin}
+                             :auth-http-unsafe #{:admin}}]]])
 
 (def executors-ui
   ["/executors"

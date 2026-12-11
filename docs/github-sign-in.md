@@ -102,7 +102,13 @@ account to end them.
   If it cannot be fetched, the sign-in still succeeds and the stored image
   is kept.
 - **Badges:** imported addresses and keys carry a "GitHub" badge.
-- **SSH keys:** commits signed with SSH keys are not verified; only GPG
-  signatures are.
+- **SSH signing keys:** the account's SSH *signing* keys are imported, from
+  `/users/<login>/ssh_signing_keys` (never the authentication keys of
+  `/users/<login>/keys`), with the same rules as for the GPG keys: commits
+  by the account's email addresses signed with them become verified,
+  including commits already fetched; keys removed on GitHub are removed at
+  the next sign-in together with their verifications; a fingerprint already
+  configured is skipped; if GitHub cannot be reached the imported keys are
+  kept.
 
 The OAuth scopes are `read:org`, for the memberships, and `user:email`.

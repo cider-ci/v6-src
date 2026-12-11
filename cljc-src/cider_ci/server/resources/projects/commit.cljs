@@ -31,21 +31,31 @@
 (defn- signature-panel []
   (let [c @data*
         signed?  (:is_signed c)
+        ssh?     (= "ssh" (:signature_type c))
         fp       (presence (:signature_fingerprint c))
+        key-fp   (presence (:signature_key_fingerprint c))
         key-name (presence (:signing_key_name c))
         user-id  (presence (:signing_key_user_id c))]
     (cond
       (not signed?)
-      [:div.alert.alert-secondary
+      [:div.alert.alert-secondary.signature.unsigned
        [icons/unsigned] " Unsigned commit"]
 
+      ;; an SSH signature names its key, also when nobody vouches for it
+      (and signed? (nil? fp) ssh?)
+      [:div.alert.alert-warning.signature.untrusted
+       [icons/unknown-signature] " Signed with an SSH key that is not trusted"
+       (when key-fp [:div.small.mt-1.text-monospace key-fp])
+       [:div.small.mt-1 "Add it as an SSH signing key of the author (or it is imported at their next "
+        "sign-in with GitHub), or as a global key."]]
+
       (and signed? (nil? fp))
-      [:div.alert.alert-warning
-       [icons/unknown-signature] " Signed, but the signing key is not trusted"]
+      [:div.alert.alert-warning.signature.untrusted
+       [icons/unknown-signature] " Signed with a GPG key that is not trusted"]
 
       :else
-      [:div.alert.alert-success
-       [icons/signed] " Signed by "
+      [:div.alert.alert-success.signature.trusted
+       [icons/signed] (if ssh? " Signed with an SSH key by " " Signed by ")
        (if user-id
          ;; the key's owner as avatar; the key is named in the tooltip
          [avatar/avatar {:user-id user-id

@@ -94,6 +94,7 @@
       [:> bs/NavDropdown.Divider]
       [:> bs/NavDropdown.Item {:href (path :admin-settings)} "Settings"]
       [:> bs/NavDropdown.Item {:href (path :admin-gpg-keys)} "GPG Keys"]
+      [:> bs/NavDropdown.Item {:href (path :admin-ssh-signing-keys)} "SSH signing keys"]
       [:> bs/NavDropdown.Item {:href (path :users)} "Users"]])
    [:> bs/NavDropdown.Divider]
    [:> bs/NavDropdown.Item

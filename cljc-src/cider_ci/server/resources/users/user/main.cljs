@@ -96,6 +96,9 @@
          [:a.btn.btn-sm.btn-outline-secondary
           {:href (path :user-gpg-keys {:user-id (user-id-param)})}
           "Manage GPG keys"]
+         [:a.btn.btn-sm.btn-outline-secondary.ssh-signing-keys
+          {:href (path :user-ssh-signing-keys {:user-id (user-id-param)})}
+          "Manage SSH signing keys"]
          [:a.btn.btn-sm.btn-outline-secondary.api-tokens
           {:href (path :user-api-tokens {:user-id (user-id-param)})}
           "Manage API tokens"]]

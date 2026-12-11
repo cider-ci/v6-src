@@ -37,7 +37,7 @@ feature 'GitHub sign-in' do
 
   def stub_account(login: 'octo-cat', name: 'Octo Cat', orgs: ['Example-Org'], teams: ['ci-admins'],
                    emails: [['octo@example.org', true, true], ['unverified@example.org', false, false]],
-                   gpg_keys: [], avatar: FAKE_AVATAR_PNG)
+                   gpg_keys: [], ssh_signing_keys: [], avatar: FAKE_AVATAR_PNG)
     @fake_github.stub_get('/user', { id: github_id, login: login, name: name,
                                      avatar_url: "#{@fake_github.url}/u/#{github_id}?v=4" })
     @fake_github.stub_get_raw("/u/#{github_id}", avatar, content_type: 'image/png') if avatar
@@ -49,6 +49,8 @@ feature 'GitHub sign-in' do
                           emails.map { |e, verified, primary| { email: e, verified: verified, primary: primary } })
     @fake_github.stub_get("/users/#{login}/gpg_keys",
                           gpg_keys.map.with_index { |k, i| { key_id: "KEY#{i}", raw_key: k, revoked: false } })
+    @fake_github.stub_get("/users/#{login}/ssh_signing_keys",
+                          ssh_signing_keys.map.with_index { |k, i| { id: i, key: k, title: "Signing key #{i}" } })
   end
 
   def sign_in_with_github
@@ -213,6 +215,52 @@ feature 'GitHub sign-in' do
       expect(database[:commits].where(id: commit[:id]).get(:signature_fingerprint)).to eq @fingerprint
       visit "/projects/#{@project_id}/commits/#{commit[:id]}"
       expect(page).to have_css('.alert-success', text: /Signed/)
+    end
+  end
+  context 'with an SSH-signed commit by an address of the account already fetched' do
+    before :each do
+      create_ssh_signed_repo(email: 'octo@example.org')
+      @project_id = "gh-ssh-#{SecureRandom.hex(4)}"
+      database[:repositories].insert(id: @project_id, name: 'GitHub SSH', git_url: @git_url,
+                                     branch_trigger_include_match: '^__none__$')
+      reload_server_repository_state
+    end
+
+    after :each do
+      remove_ssh_signed_repo
+    end
+
+    scenario 'the SSH signing keys of the account are imported; its commit becomes verified, and unverified when the key goes' do
+      commit = wait_until(30) do
+        database[:commits].join(:branches, current_commit_id: :id)
+          .where(Sequel[:branches][:repository_id] => @project_id)
+          .select(Sequel[:commits][:id], Sequel[:commits][:signature_fingerprint]).first
+      end
+      expect(commit[:signature_fingerprint]).to be_nil
+
+      stub_account(ssh_signing_keys: [@ssh_public_key])
+      sign_in_with_github
+      expect(page).to have_css '.user-uid img[alt="octo-cat"]'
+
+      key = database[:ssh_signing_keys].where(user_id: github_user[:id]).first
+      expect(key[:source]).to eq 'github'
+      expect(key[:fingerprint]).to eq @ssh_fingerprint
+      expect(key[:name]).to eq 'Signing key 0'
+      expect(database[:commits].where(id: commit[:id]).get(:signature_fingerprint)).to eq @ssh_fingerprint
+      visit "/projects/#{@project_id}/commits/#{commit[:id]}"
+      expect(page).to have_css '.signature.trusted', text: 'Signed with an SSH key by'
+
+      visit "/users/#{github_user[:id]}/ssh-signing-keys/"
+      expect(page).to have_css 'table.ssh-signing-keys .source-github'
+
+      # removed on GitHub: gone at the next sign-in, with its verifications
+      click_on_sign_out rescue visit('/')
+      Capybara.reset_sessions!
+      stub_account(ssh_signing_keys: [])
+      sign_in_with_github
+      expect(page).to have_css '.user-uid img[alt="octo-cat"]'
+      expect(database[:ssh_signing_keys].where(user_id: github_user[:id]).count).to eq 0
+      expect(database[:commits].where(id: commit[:id]).get(:signature_fingerprint)).to be_nil
     end
   end
 end

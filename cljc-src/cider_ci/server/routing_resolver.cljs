@@ -16,6 +16,7 @@
     [cider-ci.server.resources.projects.project :as project]
     [cider-ci.server.resources.root :as root]
     [cider-ci.server.resources.sign-in.page :as sign-in]
+    [cider-ci.server.resources.ssh-signing-keys :as ssh-signing-keys]
     [cider-ci.server.resources.users.main :as users]
     [cider-ci.server.resources.users.user.email-addresses :as user-email-addresses]
     [cider-ci.server.resources.users.user.api-tokens :as user-api-tokens]
@@ -64,4 +65,8 @@
    :user-api-tokens user-api-tokens/components
    :user-gpg-key  user-gpg-keys/components
    :user-gpg-keys user-gpg-keys/components
+   :user-ssh-signing-keys  ssh-signing-keys/components
+   :user-ssh-signing-key   ssh-signing-keys/components
+   :admin-ssh-signing-keys ssh-signing-keys/components
+   :admin-ssh-signing-key  ssh-signing-keys/components
    :user-password user-password/components})

@@ -24,6 +24,7 @@
     [cider-ci.server.resources.projects.project :as project]
     [cider-ci.server.resources.sign-in.password-authentication :as password-authentication]
     [cider-ci.server.resources.sign-out :as sign-out]
+    [cider-ci.server.resources.ssh-signing-keys :as ssh-signing-keys]
     [cider-ci.server.resources.trials :as trials]
     [cider-ci.server.resources.users.main :as users]
     [cider-ci.server.resources.users.user.email-addresses :as user-email-addresses]
@@ -91,6 +92,10 @@
    :user-api-tokens #'user-api-tokens/handler
    :user-api-token #'user-api-tokens/handler
    :user-gpg-keys #'user-gpg-keys/handler
+   :user-ssh-signing-keys  #'ssh-signing-keys/handler
+   :user-ssh-signing-key   #'ssh-signing-keys/handler
+   :admin-ssh-signing-keys #'ssh-signing-keys/handler
+   :admin-ssh-signing-key  #'ssh-signing-keys/handler
    :user-password #'user-password/handler})
 
 (defn route-resolve [handler {uri :uri :as request}]

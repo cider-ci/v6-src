@@ -1,6 +1,7 @@
 (ns cider-ci.server.resources.admin.executors
   (:refer-clojure :exclude [keyword str])
   (:require
+   [cider-ci.utils.fingerprints :as fingerprints]
    [cider-ci.server.html.breadcrumbs :as breadcrumbs]
    [cider-ci.server.html.avatar :as avatar]
    [cider-ci.server.html.icons :as icons]
@@ -125,7 +126,7 @@
   (or (string/blank? signature)
       (empty? accepted-keys)
       (and (not= "none" signature)
-           (boolean (some #(some #{(string/upper-case signature)} (:fingerprints %)) accepted-keys)))))
+           (boolean (some #(some #{(fingerprints/normalize signature)} (:fingerprints %)) accepted-keys)))))
 
 (defn- gpg-keys-summary [accepted-keys]
   (cond
@@ -338,16 +339,18 @@
   (if (empty? entries)
     [:span.text-muted "any commit, signed or not"]
     [:table.table.table-sm.mb-0
-     [:thead [:tr [:th "Key"] [:th "Fingerprint"] [:th "Owner"]]]
+     [:thead [:tr [:th "Key"] [:th "Type"] [:th "Fingerprint"] [:th "Owner"]]]
      [:tbody
-      (for [[i {:keys [fingerprint key_id user_ids error known name user_id user_name user_login]}]
+      (for [[i {:keys [fingerprint key_id user_ids error known name user_id user_name user_login
+                       type key_type comment]}]
             (map-indexed vector entries)]
         ^{:key i}
         (if error
           [:tr.table-danger
-           [:td {:col-span 3} [icons/warning] " " error " – this executor accepts no commit"]]
-          [:tr
-           [:td (or name (first user_ids) key_id)]
+           [:td {:col-span 4} [icons/warning] " " error " – this executor accepts no commit"]]
+          [:tr {:class (if (= "ssh" type) "ssh-key" "gpg-key")}
+           [:td (or name comment (first user_ids) key_id)]
+           [:td (if (= "ssh" type) (str "SSH " key_type) "GPG")]
            [:td [:code fingerprint]]
            [:td.owner
             (cond
@@ -392,9 +395,12 @@
            [:dt.col-sm-3 "Accepted repositories"]
            [:dd.col-sm-9.accepted-repositories
             [accepted-repositories (:accepted_repositories ex)]]
-           [:dt.col-sm-3 "Accepted GPG keys"]
+           [:dt.col-sm-3 "Accepted signing keys"]
            [:dd.col-sm-9.accepted-gpg-keys
-            [accepted-gpg-keys (:accepted_gpg_keys ex)]]
+            [accepted-gpg-keys (:accepted_gpg_keys ex)]
+            [:div.small.text-muted.openssh-version
+             "SSH signatures are verified with OpenSSH "
+             (or (:openssh_version ex) [:span.text-warning "(not reported: none found, or an older executor)"])]]
            [:dt.col-sm-3 "Token prefix"]
            [:dd.col-sm-9 [:code (str (:token_part ex) "…")]]
            [:dt.col-sm-3 "Last seen"]
@@ -469,9 +475,12 @@
                  {:on-click #(delete-executor! (:name ex))}
                  [icons/delete] " Delete"]]]
               [:dl.row.mt-4
-               [:dt.col-sm-3 "Accepted GPG keys"]
+               [:dt.col-sm-3 "Accepted signing keys"]
            [:dd.col-sm-9.accepted-gpg-keys
-            [accepted-gpg-keys (:accepted_gpg_keys ex)]]
+            [accepted-gpg-keys (:accepted_gpg_keys ex)]
+            [:div.small.text-muted.openssh-version
+             "SSH signatures are verified with OpenSSH "
+             (or (:openssh_version ex) [:span.text-warning "(not reported: none found, or an older executor)"])]]
            [:dt.col-sm-3 "Token prefix"]
                [:dd.col-sm-9 [:code (str (:token_part ex) "…")]]
                [:dt.col-sm-3 "Last seen"]

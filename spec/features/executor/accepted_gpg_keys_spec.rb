@@ -85,7 +85,7 @@ feature 'Executor accepted GPG keys' do
     start_executor([@ascii_key])
     trial_id = insert_trial!
     expect(wait_for_terminal_state(trial_id)).to eq 'passed'
-    expect(File.read(@executor_log_path)).not_to include 'not signed with an accepted GPG key'
+    expect(File.read(@executor_log_path)).not_to include 'not signed with an accepted key'
   end
 
   scenario 'a commit the server wrongly claims to be verified fails on the executor, no script runs' do
@@ -97,12 +97,12 @@ feature 'Executor accepted GPG keys' do
     trial_id = insert_trial!
     expect(wait_for_terminal_state(trial_id)).to eq 'failed'
     trial = database[:trials][id: trial_id]
-    expect(trial[:error]).to include 'not signed with an accepted GPG key'
-    expect(trial[:error]).to include 'signed with another key'
+    expect(trial[:error]).to include 'not signed with an accepted key'
+    expect(trial[:error]).to include 'signed with another GPG key'
     expect(database[:trial_attachments].where(trial_id: trial_id).count).to eq 0
 
     visit "/trials/#{trial_id}"
-    expect(page).to have_css '.alert-danger', text: 'not signed with an accepted GPG key'
+    expect(page).to have_css '.alert-danger', text: 'not signed with an accepted key'
   end
 
   scenario 'the executor page lists the keys, the job page links the matching executors' do

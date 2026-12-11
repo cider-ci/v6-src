@@ -37,7 +37,10 @@
                                                              :max_load               (double max-load)
                                                              :traits                 (read-traits)
                                                              :accepted_repositories  (accepted-repositories/current)
+                                                             ;; GPG and SSH signing keys in one list (an
+                                                             ;; older server matches no SSH entry: safe)
                                                              :accepted_gpg_keys      (accepted-gpg-keys/entries)
+                                                             :openssh_version        (accepted-gpg-keys/openssh-version)
                                                              :trials_being_processed active-ids})
                              ;; A full batch takes the server a few seconds
                              ;; (one dispatch query, plus the busy ones

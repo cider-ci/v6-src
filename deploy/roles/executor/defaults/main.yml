@@ -50,6 +50,15 @@ ci_executor_accepted_repositories: ['^.*$']
 #     - "{{ lookup('file', 'files/gpg/release-manager.asc') }}"
 ci_executor_accepted_gpg_keys: []
 
+# SSH signing keys the executor accepts commits from, next to the GPG keys
+# above: public key lines as in ~/.ssh/id_ed25519.pub. With keys in either
+# list a commit must be signed with one of them; both empty accepts any
+# commit. The executor needs ssh-keygen of OpenSSH 8.1+ (it says so on its
+# page otherwise and accepts nothing). E.g.:
+#   ci_executor_accepted_ssh_signing_keys:
+#     - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... jane@example.org"
+ci_executor_accepted_ssh_signing_keys: []
+
 # Before running a trial the executor checks that the commit is reachable
 # from a branch or tag of the repository's real remote (git ls-remote), not
 # only on the CIDER-CI server it fetched it from.

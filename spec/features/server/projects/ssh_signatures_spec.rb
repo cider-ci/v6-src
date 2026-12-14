@@ -101,6 +101,13 @@ feature 'SSH signature verification' do
 
     visit "/projects/#{project_id}/commits/#{commit[:id]}"
     expect(page).to have_css '.signature.trusted', text: 'Signed with an SSH key by'
+
+    # the user's page lists the key, as it lists the GPG keys
+    visit "/users/#{@user.id}"
+    within('dd.ssh-signing-keys') do
+      expect(page).to have_link 'My laptop'
+      expect(page).to have_content @ssh_fingerprint
+    end
   end
 
   scenario 'a signature for another namespace than git is not verified' do

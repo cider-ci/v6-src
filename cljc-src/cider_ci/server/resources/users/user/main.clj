@@ -16,10 +16,17 @@
       (sql/from :gpg_keys)
       (sql/where [:= :gpg_keys.user_id :users.id])))
 
+(def ^:private ssh-signing-keys-sub
+  (-> (sql/select
+        [[:raw " json_agg(json_build_object('id', id, 'name', name, 'fingerprint', fingerprint, 'key_type', key_type, 'source', source) ORDER BY created_at) "]])
+      (sql/from :ssh_signing_keys)
+      (sql/where [:= :ssh_signing_keys.user_id :users.id])))
+
 (defn- get-user [tx user-id]
   (if-let [user (jdbc/execute-one!
                   tx (-> users/base-query
                          (sql/select [gpg-keys-sub :gpg_keys])
+                         (sql/select [ssh-signing-keys-sub :ssh_signing_keys])
                          (sql/where [:= :users.id [:cast user-id :uuid]])
                          (sql-format {:inline false})))]
     {:body (assoc user :github_profile_url

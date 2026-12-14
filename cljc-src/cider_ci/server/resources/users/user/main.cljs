@@ -64,6 +64,17 @@
            (when (= "github" source)
              [:span.badge.bg-secondary.ms-2 "GitHub"])])
         [:span.text-muted "—"])]
+     [:dt.col-sm-3 "SSH Signing Keys"]
+     [:dd.col-sm-9.ssh-signing-keys
+      (if-let [ssh-keys (seq (:ssh_signing_keys u))]
+        (for [{:keys [id name fingerprint key_type source]} ssh-keys]
+          ^{:key fingerprint}
+          [:div [:a {:href (path :user-ssh-signing-key {:user-id (user-id-param) :ssh-signing-key-id id})} name]
+           " " [:code.small fingerprint]
+           " " [:small.text-muted key_type]
+           (when (= "github" source)
+             [:span.badge.bg-secondary.ms-2 "GitHub"])])
+        [:span.text-muted "—"])]
      [:dt.col-sm-3 "Has Password"]
      [:dd.col-sm-9
       [:span.badge {:class (if (:has_password u) "bg-success" "bg-secondary")}
@@ -86,7 +97,7 @@
             {:href (path :user-edit {:user-id (user-id-param)})}
             [icons/edit] " Edit"])]
         [user-metadata]
-        [:div.mt-3.d-flex.gap-2
+        [:div.mt-3.d-flex.flex-wrap.gap-2
          [:a.btn.btn-sm.btn-outline-secondary
           {:href (path :user-password {:user-id (user-id-param)})}
           [icons/password] " Reset password"]
@@ -96,7 +107,7 @@
          [:a.btn.btn-sm.btn-outline-secondary
           {:href (path :user-gpg-keys {:user-id (user-id-param)})}
           "Manage GPG keys"]
-         [:a.btn.btn-sm.btn-outline-secondary.ssh-signing-keys
+         [:a.btn.btn-sm.btn-outline-secondary.manage-ssh-signing-keys
           {:href (path :user-ssh-signing-keys {:user-id (user-id-param)})}
           "Manage SSH signing keys"]
          [:a.btn.btn-sm.btn-outline-secondary.api-tokens

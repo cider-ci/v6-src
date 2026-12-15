@@ -12,6 +12,7 @@
    [cider-ci.server.projects.repositories.git.repositories :as git.repositories]
    [cider-ci.server.jobs.abort :as abort]
    [cider-ci.server.jobs.auto-trigger :as auto-trigger]
+   [cider-ci.server.jobs.dep-trigger :as dep-trigger]
    [cider-ci.server.projects.submodule-resolutions :as submodule-resolutions]
    [cider-ci.server.projects.repositories.shared :refer [repository-fs-path]]
    [cider-ci.utils.core :refer [deep-merge keyword str]]
@@ -119,12 +120,18 @@
               ;; (shown on the project and commit pages)
               (try (submodule-resolutions/check! (get-ds) repo-id commit-id)
                    (catch Exception e (warn "submodule resolution failed:" (.getMessage e))))
-              (auto-trigger/trigger-for-commit!
-                (get-ds) repo-id commit-id (:name branch)
-                :repo-include   (:branch_trigger_include_match repository)
-                :repo-exclude   (:branch_trigger_exclude_match repository)
-                :repo-max-age   (or (:branch_trigger_max_commit_age repository)
-                                    (:branch_trigger_max_commit_age_default (get-settings)))))))))))
+              ;; jobs with depends_on are left to the dep-trigger; it runs
+              ;; here too, since its daemon only visits commits that already
+              ;; have a job. Not when the branch or age filter skipped the
+              ;; update (:skipped), nor before the configuration evaluates
+              ;; (:pending, the retry daemon does both then).
+              (when (= :ok (auto-trigger/trigger-for-commit!
+                             (get-ds) repo-id commit-id (:name branch)
+                             :repo-include   (:branch_trigger_include_match repository)
+                             :repo-exclude   (:branch_trigger_exclude_match repository)
+                             :repo-max-age   (or (:branch_trigger_max_commit_age repository)
+                                                 (:branch_trigger_max_commit_age_default (get-settings)))))
+                (dep-trigger/trigger-for-branch-update! (get-ds) repo-id commit-id)))))))))
 
 
 ;### Debug ####################################################################

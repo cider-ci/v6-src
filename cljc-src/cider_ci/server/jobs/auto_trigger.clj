@@ -243,7 +243,7 @@
    settings default) are dropped. `settings-default-age` is the fallback
    interval; `min-age-seconds` avoids retrying an entry that was just
    recorded."
-  [ds & {:keys [min-age-seconds] :or {min-age-seconds 5}}]
+  [ds & {:keys [min-age-seconds on-resolved] :or {min-age-seconds 5}}]
   (let [default-age (jdbc/execute-one! ds
                       ["SELECT branch_trigger_max_commit_age_default::text AS age FROM settings WHERE id = 0"])
         pending     (jdbc/execute! ds
@@ -271,4 +271,6 @@
               ;; branch filter changed meanwhile: nothing to retry
               (clear-pending! ds repository_id commit_id branch_name))
             (when (= :ok result)
-              (info "branch-trigger-retry: resolved" repository_id commit_id branch_name))))))))
+              (info "branch-trigger-retry: resolved" repository_id commit_id branch_name)
+              ;; as after a branch update: the jobs with depends_on
+              (when on-resolved (on-resolved repository_id commit_id)))))))))

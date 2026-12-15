@@ -96,6 +96,16 @@
       (warn "dep-trigger: error for" project-id commit-id ":" (.getMessage e)))))
 
 
+(defn trigger-for-branch-update!
+  "After a branch update set commit-id as a head: creates the jobs with
+   depends_on that a run_when of type branch triggers now. The push trigger
+   leaves these to this namespace, and the daemon below only visits commits
+   that already have a job; without this call a commit whose only jobs are
+   of this kind (leihs deploy's `merged-to-master`) would never get them."
+  [ds project-id commit-id]
+  (trigger-dependents! ds project-id commit-id))
+
+
 (defn- active-commits
   "Commits with jobs updated within the given interval (SQL interval literal)."
   [ds interval]

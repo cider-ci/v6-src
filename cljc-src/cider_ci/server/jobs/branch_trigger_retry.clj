@@ -8,13 +8,15 @@
   (:require
     [cider-ci.server.db.core :refer [get-ds]]
     [cider-ci.server.jobs.auto-trigger :as auto-trigger]
+    [cider-ci.server.jobs.dep-trigger :as dep-trigger]
     [cider-ci.utils.daemon :refer [defdaemon]]
     [taoensso.timbre :refer [warn]]))
 
 
 (defdaemon "branch-trigger-retry" 15
   (try
-    (auto-trigger/retry-pending! (get-ds))
+    (auto-trigger/retry-pending!
+      (get-ds) :on-resolved #(dep-trigger/trigger-for-branch-update! (get-ds) %1 %2))
     (catch Exception e
       (warn "branch-trigger-retry daemon error:" (.getMessage e)))))
 

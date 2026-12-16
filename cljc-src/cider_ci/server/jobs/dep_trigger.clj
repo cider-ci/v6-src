@@ -106,13 +106,23 @@
   (trigger-dependents! ds project-id commit-id))
 
 
-(defn- active-commits
-  "Commits with jobs updated within the given interval (SQL interval literal)."
-  [ds interval]
-  (jdbc/execute! ds
-    ["SELECT DISTINCT project_id, commit_id FROM jobs
-      WHERE updated_at >= NOW() - CAST(? AS interval)"
-     interval]))
+(defn- parent-commits
+  "Commits of any project whose submodule tree (at any depth) contains one
+   of the given commits: a job of a submodule commit changed, so the jobs
+   depending on it via `submodule: [...]` are to be re-evaluated. Looked up
+   in commit_submodule_resolutions, which has the branch heads of the last
+   14 days at least; anything else is left to the wide sweep."
+  [ds commits]
+  (when-let [ids (seq (distinct (map :commit_id commits)))]
+    (jdbc/execute! ds
+      ["SELECT repository_id AS project_id, commit_id
+          FROM commit_submodule_resolutions
+         WHERE total > 0
+           AND created_at > now() - interval '14 days'
+           AND jsonb_path_exists(submodules, '$.** ? (@.commit == $ids[*])',
+                                 jsonb_build_object('ids', to_jsonb(CAST(? AS text[]))))"
+       (into-array String ids)]
+      {:builder-fn next.jdbc.result-set/as-unqualified-lower-maps})))
 
 ;; Every cycle looks at commits whose jobs changed in the last 2 minutes. A
 ;; trigger missed in that window (job creation failed, server down) would
@@ -125,8 +135,16 @@
   (try
     (let [n        (swap! cycle-counter* inc)
           interval (if (zero? (mod n 30)) "24 hours" "2 minutes")]
-      (doseq [{:keys [project_id commit_id]} (active-commits (get-ds) interval)]
-        (trigger-dependents! (get-ds) project_id commit_id)))
+      (let [active  (map #(select-keys % [:project_id :commit_id])
+                         (jdbc/execute! (get-ds)
+                           ["SELECT DISTINCT project_id, commit_id FROM jobs
+                              WHERE updated_at >= NOW() - CAST(? AS interval)" interval]
+                           {:builder-fn next.jdbc.result-set/as-unqualified-lower-maps}))
+            ;; the parents of the commits whose jobs changed just now; the
+            ;; wide sweep leaves them out (they are found by their own jobs)
+            parents (when (= interval "2 minutes") (parent-commits (get-ds) active))]
+        (doseq [{:keys [project_id commit_id]} (distinct (concat active parents))]
+          (trigger-dependents! (get-ds) project_id commit_id))))
     (catch Exception e
       (warn "job-dep-trigger daemon error:" (.getMessage e)))))
 

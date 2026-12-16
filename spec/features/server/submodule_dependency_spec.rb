@@ -81,4 +81,26 @@ feature 'Submodule job dependencies' do
     expect(page).to have_content 'Recorded Jobs'
     expect(page).to have_css('tr', text: 'job-submodule-dependent')
   end
+
+  scenario 'a job on the submodule commit wakes the parent commit, which has no job of its own' do
+    database[:repositories].where(id: SUBDEP_PROJECT_ID).update(branch_trigger_include_match: '^dep-test$')
+    database[:branches].insert(repository_id: SUBDEP_PROJECT_ID, name: 'dep-test',
+                               current_commit_id: SUBDEP_HEAD_COMMIT)
+    # the parent's submodule tree as stored on a branch update, here with
+    # the submodule commit nested one level down
+    tree = [{ path: 'other', commit: 'a' * 40, resolved: true, submodules: [] },
+            { path: 'outer', commit: 'b' * 40, resolved: true,
+              submodules: [{ path: 'submodule', commit: SUBDEP_SUB_COMMIT, resolved: true, submodules: [] }] }]
+    database.run(Sequel.lit(
+      "INSERT INTO commit_submodule_resolutions (repository_id, commit_id, state, submodules, total) " \
+      "VALUES (?, ?, 'resolved', ?::jsonb, 3)", SUBDEP_PROJECT_ID, SUBDEP_HEAD_COMMIT, tree.to_json))
+    sleep 15 # nothing happens by itself
+    expect(database[:jobs].where(commit_id: SUBDEP_HEAD_COMMIT).count).to eq 0
+
+    insert_job!(SUBDEP_SUB_COMMIT, 'job-prerequisite', 'passed')
+    Timeout.timeout(40) do
+      sleep 1 until database[:jobs].where(project_id: SUBDEP_PROJECT_ID, commit_id: SUBDEP_HEAD_COMMIT,
+                                          key: 'job-submodule-dependent').count == 1
+    end
+  end
 end

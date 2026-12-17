@@ -68,6 +68,7 @@
    :project-branch-push-statuses #'project-status-pushes/handler
    :admin-settings-push-statuses #'admin-settings/handler
    :project-push-notification #'project-push-notification/handler
+   :project-push-notification-legacy #'project-push-notification/handler
    :project-git   #'project-git/http-handler
    :project-jobs-abort-all #'project-jobs/handler
    :project-jobs            #'project-jobs/handler

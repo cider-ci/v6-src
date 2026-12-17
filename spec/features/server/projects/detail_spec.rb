@@ -65,13 +65,27 @@ feature 'Project detail page' do
     visit "/projects/#{@project_id}"
     token = database[:repositories].where(id: @project_id).get(:update_notification_token)
     expect(page).to have_content 'Push webhook URL'
-    expect(page).to have_css('code', text: "/projects/push-notification/#{token}")
+    expect(page).to have_css('code', text: "/projects/#{@project_id}/push-notification/#{token}")
 
     # The button gives visible feedback after copying (clipboard contents are
     # not readable from the test browser without a permission prompt).
     find('button[title="Copy to clipboard"]').click
     expect(page).to have_content 'Copied'
     expect(page).not_to have_content('Copied', wait: 5)
+  end
+
+  scenario 'the push webhook accepts the path with the project id, and still the one without' do
+    token = database[:repositories].where(id: @project_id).get(:update_notification_token)
+    post = lambda do |path|
+      uri = URI("#{http_base_url}#{path}")
+      Net::HTTP.start(uri.host, uri.port) { |http| http.request(Net::HTTP::Post.new(uri)) }.code
+    end
+    expect(post.call("/projects/#{@project_id}/push-notification/#{token}")).to eq '202'
+    expect(post.call("/projects/push-notification/#{token}")).to eq '202'
+    # the token of another project, an unknown token, not a token
+    expect(post.call("/projects/another-project/push-notification/#{token}")).to eq '404'
+    expect(post.call("/projects/#{@project_id}/push-notification/#{SecureRandom.uuid}")).to eq '404'
+    expect(post.call("/projects/#{@project_id}/push-notification/nonsense")).to eq '404'
   end
 
   scenario 'admin can edit project settings' do

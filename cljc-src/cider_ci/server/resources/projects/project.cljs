@@ -165,9 +165,9 @@
         bg    (case state "ok" "bg-success" "bg-warning")]
     [:span.badge {:class bg} (or state "unknown")]))
 
-(defn- push-webhook-url [token]
+(defn- push-webhook-url [project-id token]
   (str js/window.location.origin
-       (path :project-push-notification {:token (str token)})))
+       (path :project-push-notification {:project-id project-id :token (str token)})))
 
 (defn- remote-hooks-url [git-url]
   (when git-url
@@ -246,7 +246,7 @@
      [status-pushes-info]
      (when (and (-> @state/user* :is_admin) (:update_notification_token p))
        (let [hooks-link (remote-hooks-url (:git_url p))
-             webhook    (push-webhook-url (:update_notification_token p))]
+             webhook    (push-webhook-url (:id p) (:update_notification_token p))]
          [:<>
           [:dt.col-sm-3 "Push webhook URL"]
           [:dd.col-sm-9

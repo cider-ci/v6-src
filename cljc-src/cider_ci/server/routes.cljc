@@ -245,8 +245,16 @@
                  :auth-http-unsafe #{:public}
                  :auth-http-safe #{:public}}]
    users
-   ["/projects/push-notification/:token"
+   ;; the push webhook: the project id in the path shows on the remote which
+   ;; project a hook is for; the token must be that project's
+   ["/projects/:project-id/push-notification/:token"
     {:name             :project-push-notification
+     :bypass-spa       true
+     :auth-http-safe   #{:public}
+     :auth-http-unsafe #{:public}}]
+   ;; the path before 2026-12-17, still accepted for hooks set up with it
+   ["/projects/push-notification/:token"
+    {:name             :project-push-notification-legacy
      :bypass-spa       true
      :auth-http-safe   #{:public}
      :auth-http-unsafe #{:public}}]

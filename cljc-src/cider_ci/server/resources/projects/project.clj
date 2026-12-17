@@ -86,8 +86,12 @@
            counts
            {:last_error last-error})))
 
-(defn- get-handler [tx project-id]
-  (if-let [repo (jdbc/execute-one! tx (sql-format (repository-sql project-id)))]
+(defn- get-handler
+  "The update_notification_token (the push webhook's secret) is for admins
+   only: sessions of admins and API tokens with the admin read scope."
+  [tx project-id admin?]
+  (if-let [repo (some-> (jdbc/execute-one! tx (sql-format (repository-sql project-id)))
+                        (cond-> (not admin?) (dissoc :update_notification_token)))]
     (let [branches (jdbc/execute! tx (sql-format (branches-sql project-id)))
           pending  (jdbc/execute! tx (sql-format (pending-branch-triggers-sql project-id)))
           repo-state (some-> @repo-state-db*
@@ -183,8 +187,9 @@
 (defn handler [{{{project-id :project-id} :path-params} :route
                 tx :tx
                 request-method :request-method
+                user :user
                 body :body}]
   (case request-method
-    :get    (get-handler tx project-id)
+    :get    (get-handler tx project-id (boolean (:is_admin user)))
     :patch  (patch-handler tx project-id body)
     :delete (delete-handler tx project-id)))

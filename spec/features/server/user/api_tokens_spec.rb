@@ -133,4 +133,22 @@ feature 'User API tokens' do
     row = database[:api_tokens].where(user_id: @admin.id).first
     expect(row.values_at(:scope_read, :scope_write, :scope_admin_read, :scope_admin_write)).to eq [true] * 4
   end
+
+  scenario 'the project\'s push webhook token is returned to admins only' do
+    database[:repositories].insert(id: 'webhook-token-test', name: 'Webhook token test', git_url: 'local-webhook-token-test',
+                                   branch_trigger_include_match: '^__none__$')
+    webhook_token = database[:repositories].where(id: 'webhook-token-test').get(:update_notification_token).to_s
+
+    res = request(:get, '/projects/webhook-token-test', token: insert_token(@user))
+    expect(res.code).to eq '200'
+    expect(JSON.parse(res.body)).not_to have_key 'update_notification_token'
+    expect(res.body).not_to include webhook_token
+
+    # an admin's token without the admin read scope is no admin either
+    res = request(:get, '/projects/webhook-token-test', token: insert_token(@admin))
+    expect(res.body).not_to include webhook_token
+
+    res = request(:get, '/projects/webhook-token-test', token: insert_token(@admin, scope_admin_read: true))
+    expect(JSON.parse(res.body)['update_notification_token']).to eq webhook_token
+  end
 end

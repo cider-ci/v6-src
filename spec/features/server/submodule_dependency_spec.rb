@@ -27,8 +27,20 @@ feature 'Submodule job dependencies' do
     database[:repositories].insert(id: SUBDEP_PROJECT_ID, name: 'Demo Project', git_url: 'local',
                                    branch_trigger_include_match: '^__none__$') # no auto-triggered demo jobs
     [SUBDEP_HEAD_COMMIT, SUBDEP_SUB_COMMIT].each do |c|
-      database[:commits].insert(id: c, tree_id: 'f' * 40, author_name: 'A', committer_name: 'A', subject: 'fixture')
+      database[:commits].insert_conflict.insert(id: c, tree_id: 'f' * 40, author_name: 'A', committer_name: 'A', subject: 'fixture')
     end
+  end
+
+  # A real branch of the demo repository whose head is SUBDEP_HEAD_COMMIT:
+  # the server may fetch and update the project's branches at any time, and
+  # that removes branch rows which are no git branches (a made-up branch
+  # made these scenarios fail now and then).
+  SUBDEP_BRANCH = 'v4'
+
+  def allow_branch_trigger!
+    database[:repositories].where(id: SUBDEP_PROJECT_ID).update(branch_trigger_include_match: "^#{SUBDEP_BRANCH}$")
+    database[:branches].insert_conflict.insert(repository_id: SUBDEP_PROJECT_ID, name: SUBDEP_BRANCH,
+                                               current_commit_id: SUBDEP_HEAD_COMMIT)
   end
 
   def insert_job!(commit_id, key, state)
@@ -67,9 +79,7 @@ feature 'Submodule job dependencies' do
   end
 
   scenario 'the dep-trigger creates the job once the commit heads a branch its run_when matches' do
-    database[:repositories].where(id: SUBDEP_PROJECT_ID).update(branch_trigger_include_match: '^dep-test$')
-    database[:branches].insert(repository_id: SUBDEP_PROJECT_ID, name: 'dep-test',
-                               current_commit_id: SUBDEP_HEAD_COMMIT)
+    allow_branch_trigger!
     insert_job!(SUBDEP_SUB_COMMIT, 'job-prerequisite', 'passed')
     insert_job!(SUBDEP_HEAD_COMMIT, 'info', 'passed')
 
@@ -83,9 +93,7 @@ feature 'Submodule job dependencies' do
   end
 
   scenario 'a job on the submodule commit wakes the parent commit, which has no job of its own' do
-    database[:repositories].where(id: SUBDEP_PROJECT_ID).update(branch_trigger_include_match: '^dep-test$')
-    database[:branches].insert(repository_id: SUBDEP_PROJECT_ID, name: 'dep-test',
-                               current_commit_id: SUBDEP_HEAD_COMMIT)
+    allow_branch_trigger!
     # the parent's submodule tree as stored on a branch update, here with
     # the submodule commit nested one level down
     tree = [{ path: 'other', commit: 'a' * 40, resolved: true, submodules: [] },
@@ -95,7 +103,7 @@ feature 'Submodule job dependencies' do
       "INSERT INTO commit_submodule_resolutions (repository_id, commit_id, state, submodules, total) " \
       "VALUES (?, ?, 'resolved', ?::jsonb, 3)", SUBDEP_PROJECT_ID, SUBDEP_HEAD_COMMIT, tree.to_json))
     sleep 15 # nothing happens by itself
-    expect(database[:jobs].where(commit_id: SUBDEP_HEAD_COMMIT).count).to eq 0
+    expect(database[:jobs].where(commit_id: SUBDEP_HEAD_COMMIT, key: 'job-submodule-dependent').count).to eq 0
 
     insert_job!(SUBDEP_SUB_COMMIT, 'job-prerequisite', 'passed')
     Timeout.timeout(40) do

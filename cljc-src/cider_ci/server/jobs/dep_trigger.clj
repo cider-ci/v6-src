@@ -69,8 +69,13 @@
          (all-deps-satisfied? ds repo commit-id spec existing-by-key))))
 
 
+;; one evaluation at a time: the daemon and a branch update (another thread)
+;; may look at the same commit, and both would create the job
+(defonce ^:private trigger-lock (Object.))
+
 (defn- trigger-dependents! [ds project-id commit-id]
-  (try
+  (locking trigger-lock
+   (try
     (with-open [repo (repo-shared/file-repository (repo-shared/path {:project-id project-id}))]
       (let [job-configs   (read-job-configs repo commit-id)
             existing-jobs (jdbc/execute! ds
@@ -93,7 +98,7 @@
               (warn "dep-trigger: failed to trigger" (:key job-config)
                     "for" project-id commit-id ":" (.getMessage e)))))))
     (catch Exception e
-      (warn "dep-trigger: error for" project-id commit-id ":" (.getMessage e)))))
+      (warn "dep-trigger: error for" project-id commit-id ":" (.getMessage e))))))
 
 
 (defn trigger-for-branch-update!

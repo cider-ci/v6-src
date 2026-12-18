@@ -69,7 +69,7 @@ feature 'Live trial state' do
     Process.wait(@executor_pid)         rescue nil
   end
 
-  def insert_live_state_job!
+  def insert_live_state_job!(slumber_body: "#!/usr/bin/env bash\nsleep 15\n")
     job_id   = SecureRandom.uuid
     task_id  = SecureRandom.uuid
     trial_id = SecureRandom.uuid
@@ -91,7 +91,7 @@ feature 'Live trial state' do
       traits: [UNIQUE_TRAIT],
       scripts: {
         prepare:  { body: "#!/usr/bin/env bash\ntrue\n" },
-        slumber:  { body: "#!/usr/bin/env bash\nsleep 15\n",
+        slumber:  { body: slumber_body,
                     start_when: { prepare_done: { script_key: 'prepare' } } },
         finalize: { body: "#!/usr/bin/env bash\ntrue\n",
                     start_when: { slumber_done: { script_key: 'slumber' } } }
@@ -145,5 +145,50 @@ feature 'Live trial state' do
     expect(find('tr', text: 'finalize')).to have_css('.badge', text: 'passed')
     expect(database[:jobs][id: h[:job_id]][:state]).to eq 'passed'
     expect(database[:tasks][id: h[:task_id]][:state]).to eq 'passed'
+  end
+
+  def log_scroll
+    page.evaluate_script(<<~JS)
+      (function(){ var e = document.querySelector('.live-log pre');
+        return [e.scrollTop, e.scrollHeight - e.clientHeight, e.textContent.length]; })()
+    JS
+  end
+
+  scenario 'the output of a running script follows its end; frozen it keeps the scroll position' do
+    body = "#!/usr/bin/env bash\nfor i in $(seq 1 30); do for j in $(seq 1 20); do echo \"line $i.$j\"; done; sleep 1; done\n"
+    h = insert_live_state_job!(slumber_body: body)
+    visit "/trials/#{h[:trial_id]}"
+
+    # more output than fits: scrolled to its end, autoscroll being the default
+    expect(page).to have_css('.live-log pre', text: 'line 3.20', wait: 60)
+    within('.live-log') do
+      expect(page).to have_css('.scroll-mode button.autoscroll.active')
+      expect(page).to have_css('.scroll-mode button.freeze:not(.active)')
+    end
+    top, max, length = log_scroll
+    expect(max).to be > 0
+    expect(max - top).to be <= 2
+
+    # and it stays at the end when more arrives
+    wait_until(20) { log_scroll[2] > length }
+    top, max, length = log_scroll
+    expect(max - top).to be <= 2
+
+    # frozen: the position chosen by the user stays while output arrives
+    within('.live-log') { click_on 'freeze' }
+    expect(page).to have_css('.live-log .scroll-mode button.freeze.active')
+    page.execute_script("document.querySelector('.live-log pre').scrollTop = 40")
+    wait_until(20) { log_scroll[2] > length }
+    top, max, length = log_scroll
+    expect(top).to eq 40
+    expect(max).to be > 40
+
+    # back to autoscroll: at the end right away, and following again
+    within('.live-log') { click_on 'autoscroll' }
+    top, max, _ = log_scroll
+    expect(max - top).to be <= 2
+    wait_until(20) { log_scroll[2] > length }
+    top, max, _ = log_scroll
+    expect(max - top).to be <= 2
   end
 end

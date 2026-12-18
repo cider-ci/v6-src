@@ -185,6 +185,52 @@
      [:span.text-muted " · running for " (times/duration started_at)]
      :else nil)])
 
+;; The output of a running script, refreshed every few seconds. Follows the
+;; end of the output unless frozen; frozen it keeps the scroll position, e.g.
+;; to select and copy lines. One switch for all scripts of the page, in the
+;; top right corner of the terminal.
+(defonce ^:private autoscroll?* (reagent/atom true))
+
+(defn- scroll-to-end! [el]
+  (when el (set! (.-scrollTop el) (.-scrollHeight el))))
+
+(defn- live-log [_key-str _log-content]
+  (let [el* (atom nil)
+        follow! #(when @autoscroll?* (scroll-to-end! @el*))]
+    (reagent/create-class
+     {:display-name "live-log"
+      :component-did-mount follow!
+      :component-did-update follow!
+      :reagent-render
+      (fn [key-str log-content]
+        (let [autoscroll? @autoscroll?*
+              btn (fn [class label title on?]
+                    [:button.btn.btn-sm.py-0
+                     {:type "button" :title title
+                      :class [class (if on? "btn-light active" "btn-outline-light")]
+                      :aria-pressed (str (boolean on?))
+                      :style {:font-size "0.7rem"}
+                      :on-click #(do (reset! autoscroll?* (= class "autoscroll"))
+                                     (follow!))}
+                     label])]
+          [:div.live-log {:style {:position "relative"}
+                          :data-script key-str
+                          :data-autoscroll (str autoscroll?)}
+           [:div.btn-group.scroll-mode
+            {:role "group" :aria-label "Scrolling of the output"
+             ;; clear of the scrollbar of the output
+             :style {:position "absolute" :top "0.3rem" :right "1.2rem"
+                     :opacity 0.85 :z-index 1}}
+            [btn "autoscroll" "autoscroll" "Follow the end of the output" autoscroll?]
+            [btn "freeze" "freeze" "Keep the scroll position" (not autoscroll?)]]
+           [:pre.mb-0.p-2
+            {:ref #(reset! el* %)
+             :style {:background "#1e1e1e" :color "#d4d4d4"
+                     :font-size "0.78rem" :max-height "300px"
+                     :overflow-y "auto" :white-space "pre-wrap"
+                     :border-radius "0"}}
+            log-content]]))})))
+
 (defn- script-row [[key result] trial-id script-logs]
   (let [key-str     (name key)
         executing?  (= "executing" (:state result))
@@ -204,12 +250,7 @@
      (when (and executing? log-content)
        [:tr {:key (str key-str "-log")}
         [:td {:col-span 5 :style {:padding 0}}
-         [:pre.mb-0.p-2
-          {:style {:background "#1e1e1e" :color "#d4d4d4"
-                   :font-size "0.78rem" :max-height "300px"
-                   :overflow-y "auto" :white-space "pre-wrap"
-                   :border-radius "0"}}
-          log-content]]])]))
+         [live-log key-str log-content]]])]))
 
 
 (defn- attachment-item [trial-id {:keys [path content_type]}]

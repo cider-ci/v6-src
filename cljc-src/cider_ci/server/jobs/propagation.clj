@@ -73,9 +73,11 @@
         ;; Serialize sibling-trial propagation on the job row: without this,
         ;; two trials finishing concurrently each miss the other's uncommitted
         ;; task update and leave the job stuck in 'executing'.
-        _             (jdbc/execute-one! tx
-                        ["SELECT id FROM jobs WHERE id = ? FOR UPDATE"
+        job           (jdbc/execute-one! tx
+                        ["SELECT id, state FROM jobs WHERE id = ? FOR UPDATE"
                          (:job_id trial)])
+        ;; no further trials for a job being aborted
+        job-aborted?  (contains? #{"aborting" "aborted"} (:state job))
         task          (first (jdbc-sql/query tx
                                (-> (sql/select :spec)
                                    (sql/from :tasks)
@@ -96,6 +98,7 @@
                           (case s "dispatching" "executing" s))
                         (task-state-from-trials states))
         new-state     (if (and (not satisfy-last?)
+                               (not job-aborted?)
                                (terminal-states prelim)
                                (not= prelim "passed")
                                (not= prelim "aborted"))

@@ -63,4 +63,16 @@ feature 'Task state transitions (trial priority logic)' do
     # satisfy-last sees last trial as "dispatching" → reports task as "executing"
     expect(database[:tasks][id: task_id][:state]).to eq 'executing'
   end
+
+  scenario 'a job being aborted gets no retry trial when the killed trial is reported failed; the job ends aborted' do
+    job_id  = seed_job(state: 'aborting')
+    task_id = seed_task(job_id, state: 'aborting', spec: { max_trials: 3 })
+    trial   = seed_trial(task_id, state: 'aborting')
+
+    code, _ = executor_api(:patch, "/executor/trials/#{trial}", { state: 'failed' })
+    expect(code).to eq 200
+    expect(database[:trials].where(task_id: task_id).count).to eq 1
+    expect(database[:tasks][id: task_id][:state]).to eq 'failed'
+    expect(database[:jobs][id: job_id][:state]).to eq 'aborted'
+  end
 end

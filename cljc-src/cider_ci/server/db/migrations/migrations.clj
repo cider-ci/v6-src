@@ -101,6 +101,8 @@
               (exec-resource-sql! "migrations/00048_ssh_signing_keys_up.sql" ds)
               (repair-ssh-signatures/repair! ds))
         :down (partial exec-resource-sql! "migrations/00048_ssh_signing_keys_down.sql")}
+    49 {:up (partial exec-resource-sql! "migrations/00049_finish_aborting_jobs_up.sql")
+        :down (partial exec-resource-sql! "migrations/00049_finish_aborting_jobs_down.sql")}
     ))
 
 (defn available []

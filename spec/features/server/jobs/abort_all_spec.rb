@@ -45,7 +45,8 @@ feature 'Abort all jobs of a commit' do
     # and the database checks below raced the server (ZHdK 2026-12-04)
     expect(page).to have_no_css('button.abort-all', wait: 10)
 
-    expect(database[:jobs].where(id: pending[:job]).get(:state)).to eq 'aborting'
+    # nothing of it was running: aborted at once
+    expect(database[:jobs].where(id: pending[:job]).get(:state)).to eq 'aborted'
     expect(database[:trials].where(id: pending[:trial]).get(:state)).to eq 'aborted'
     expect(database[:jobs].where(id: executing[:job]).get(:state)).to eq 'aborting'
     expect(database[:trials].where(id: executing[:trial]).get(:state)).to eq 'aborting'

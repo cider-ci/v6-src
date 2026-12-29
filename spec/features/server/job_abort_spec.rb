@@ -53,7 +53,7 @@ feature 'Job abort' do
 
   # ── HTTP endpoint tests (Plan A style) ───────────────────────────────────
 
-  scenario 'pending job: pending trials become aborted; job → aborting' do
+  scenario 'pending job: pending trials become aborted; with nothing running the job is aborted at once' do
     ids = seed_job_with_task(job_state: 'pending', trial_state: 'pending')
 
     res = abort_job_http(ids[:job_id])
@@ -61,7 +61,23 @@ feature 'Job abort' do
 
     expect(database[:trials][id: ids[:trial_id]][:state]).to eq 'aborted'
     expect(database[:tasks][id: ids[:task_id]][:state]).to   eq 'aborted'
-    expect(database[:jobs][id: ids[:job_id]][:state]).to     eq 'aborting'
+    job = database[:jobs][id: ids[:job_id]]
+    expect(job[:state]).to eq 'aborted'
+    expect(job[:finished_at]).not_to be_nil
+  end
+
+  scenario 'a job with a passed task and a pending one is aborted at once as well' do
+    ids = seed_job_with_task(job_state: 'executing', trial_state: 'pending')
+    database[:tasks].where(id: ids[:task_id]).update(state: 'pending')
+    passed_task = SecureRandom.uuid
+    database.fetch(
+      "INSERT INTO tasks (id, job_id, name, state, traits, load, spec)
+       VALUES (?, ?, 'done', 'passed', '{}', 1.0, '{}'::jsonb)", passed_task, ids[:job_id]).first
+    database[:trials].insert(id: SecureRandom.uuid, task_id: passed_task, state: 'passed')
+
+    expect(abort_job_http(ids[:job_id]).code.to_i).to eq 200
+    expect(database[:tasks][id: passed_task][:state]).to eq 'passed'
+    expect(database[:jobs][id: ids[:job_id]][:state]).to eq 'aborted'
   end
 
   scenario 'executing job: active trials become aborting; job → aborting' do

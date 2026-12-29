@@ -1,7 +1,8 @@
 (ns cider-ci.server.jobs.abort
   "Aborting a job: pending trials are aborted at once, dispatching and
    executing ones are set to aborting and killed by their executor at its
-   next sync; tasks and the job follow. Used by the job page's abort button
+   next sync; tasks and the job follow, the job is aborted at once when no
+   trial is left to be killed. Used by the job page's abort button
    and by the branch update when a commit falls off every branch head."
   (:require
     [next.jdbc :as jdbc]))
@@ -33,7 +34,21 @@
         AND state NOT IN ('passed', 'failed', 'defective', 'aborted', 'aborting')"
      job-uuid])
   (jdbc/execute-one! tx
-    ["UPDATE jobs SET state = 'aborting', abort_reason = COALESCE(?, abort_reason), updated_at = now()
+    ;; aborting while an executor still has to kill a trial (its report ends
+    ;; the job, jobs.propagation); with nothing running there is no later
+    ;; event, the job is aborted here and now
+    ["UPDATE jobs
+      SET state = CASE
+            WHEN EXISTS (SELECT 1 FROM tasks
+                         WHERE job_id = jobs.id
+                           AND state NOT IN ('passed', 'failed', 'defective', 'aborted'))
+            THEN 'aborting' ELSE 'aborted' END,
+          finished_at = CASE
+            WHEN EXISTS (SELECT 1 FROM tasks
+                         WHERE job_id = jobs.id
+                           AND state NOT IN ('passed', 'failed', 'defective', 'aborted'))
+            THEN finished_at ELSE now() END,
+          abort_reason = COALESCE(?, abort_reason), updated_at = now()
       WHERE id = ? AND state NOT IN ('passed', 'failed', 'defective', 'aborted')"
      reason job-uuid]))
 

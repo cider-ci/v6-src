@@ -37,6 +37,11 @@
     SSLSessionTickets     off
 
     Header always set Strict-Transport-Security "max-age=63072000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    # Everything the web interface loads comes from this server. 'unsafe-inline'
+    # for styles: the icon library adds a style element.
+    Header always set Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 
     RequestHeader set X-Forwarded-Proto "https"
 
